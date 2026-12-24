@@ -1,4 +1,4 @@
-# Trio 1.7.1 · Mac
+# Trio 1.7.2 · Mac
 
 ## English quick start
 
@@ -11,7 +11,13 @@ Open **Connections** to check sign-ins and review each provider’s extra spendi
 - **Project memory** lets you edit, pin or remove notes shared by the three agents for this folder. You can also disable automatic saving or memory use. Changes affect the next request. General chat and website-only reviews stay separate.
 - **Plan** requires a project folder. Open **Lead** to choose a connected leader and set a task count from 1 to 12, or let the leader decide. Connect the leader, assigned agents and final reviewer. The leader can take tasks. Trio suggests a reviewer without assigned edits whenever possible.
 
-### What changed in 1.7.1
+### What changed in 1.7.2
+
+**Before sending a request**, Trio checks saved file contents, both sides of draft and conflict changes, and the earlier messages it will reuse. If a file may contain a secret, Trio skips it when optional. If a task needs it, or the saved instructions or changes look sensitive, Trio stops before contacting the agent. Check the file and replan, or start a new session with clean inputs. Opening an old session leaves its saved contents intact.
+
+**Code examples** in questions and Markdown can include identifiers such as `oauth2Token` and `sha256Digest`. Trio still checks literal assignments in shell scripts and configuration files. The form label exception is limited to form fields and recognized schema and translation contexts.
+
+### Highlights from 1.7.1
 
 **Ask all three** works in Ask and Review website. The three signed-in agents respond independently. The selected agent makes a fourth request to compare their replies. Expand the individual answers and check the original evidence. Each follow-up repeats this process. Extra file reads count separately. Chats start with 14 requests. At the limit you can approve six more. This mode uses subscriptions only. On failure, resume just the missing work, or compare two completed answers. Adding instructions on resume requests fresh answers from all three.
 
@@ -25,7 +31,7 @@ Open **Connections** to check sign-ins and review each provider’s extra spendi
 
 **Swift · Xcode** parses changed Swift files and checks property lists, entitlements, project metadata and storyboard or scheme XML in an offline temporary copy. It does not build, link, sign or run an Xcode target.
 
-The secret filter checks unquoted assignments in configuration files such as INI and YAML. In scripts, notes and prompts it blocks unquoted values that look random, such as mixed letters and digits. Ordinary source references like `password: newPassword`, form messages like `password: "Required"` and words in translation files are allowed. Quoted credentials and recognizable key formats remain protected. Hidden files such as `.env` remain outside the project scope.
+The secret filter checks unquoted assignments in configuration files such as INI and YAML. In scripts, notes and prompts it blocks unquoted values that look random, such as mixed letters and digits. Ordinary source references like `password: newPassword`, form messages like **Required** and words in translation files are allowed. Quoted credentials and recognizable key formats remain protected. Hidden files such as `.env` remain outside the project scope.
 
 **Mac settings** follow the system appearance. The Mac stays awake during active work. Use **Trio → Run notifications** for background alerts when a plan, question or API approval needs attention, a draft or answer is ready, or a run stops with an error. Reopening a completed session does not repeat the alert. The Dock badge works independently. **Trio → Open diagnostics log** shows a size-limited record of process error categories and internal locations. It omits raw process output.
 
@@ -71,7 +77,13 @@ Session history, saved source snapshots, drafts, undo data and memory live under
 
 Trio logosunun yanındaki **EN** veya **TR** düğmesi arayüzü, Mac menülerini ve sonraki model yanıtlarının dilini değiştirir. Tercihin bu Mac’te saklanır. Önceki mesajların ve notların metni korunur.
 
-Trio 1.7.1’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfanın masaüstü ve mobil görünümlerini inceleyebilir veya **Plan hazırla** ile üç ajanı birlikte çalıştırabilirsin. Soru ve web incelemesi proje dosyalarını değiştirmez.
+Trio 1.7.2’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfanın masaüstü ve mobil görünümlerini inceleyebilir veya **Plan hazırla** ile üç ajanı birlikte çalıştırabilirsin. Soru ve web incelemesi proje dosyalarını değiştirmez.
+
+## 1.7.2 ile gelen yenilikler
+
+**İstek göndermeden önce** Trio kayıtlı dosyaları, taslak ve çakışmalardaki her iki sürümü ve kullanacağı önceki mesajları denetler. Gizli bilgi içerebilecek bir dosya isteğe bağlıysa atlanır. Görev bu dosyayı gerektiriyorsa veya kayıtlı talimatlarda ya da değişikliklerde risk varsa istek gönderilmez. Dosyayı kontrol edip planı yenile veya gizli bilgileri çıkararak yeni bir çalışma başlat. Eski bir oturumu açmak kayıtlı içeriği silmez.
+
+**Kod örneklerinde** artık `oauth2Token` ve `sha256Digest` gibi adları sorularda ve Markdown dosyalarında kullanabilirsin. Betiklerdeki ve yapılandırma dosyalarındaki sabit değerler denetlenir. Etiket istisnası form alanları ve tanınan şema ve çeviri bağlamlarıyla sınırlıdır.
 
 ## 1.7.1 ile gelen yenilikler
 
@@ -83,7 +95,7 @@ Trio 1.7.1’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfan�
 
 **Dosyayı taşı veya sil** işlemlerini plana kendin eklersin. Yeni yol boşta olmalı. **Düzeltme iste** sonrasında, **Taslakta bekliyor** bölümündeki **Kaldır** düğmesiyle bir işlemi iptal edebilirsin. Tek başına not yazmak işlemi iptal etmez. Taşımayı iptal ettiğinde düzenlemeler eski dosya yoluna döner. Silmeyi iptal ettiğinde varsa önceki taslak geri gelir. Değişiklikler son onaya kadar taslakta bekler. Çalışma dizinlerinde yeni klasörler 0755 izniyle açılır. Görev başına en çok 20 düzenlenebilir dosya ve toplam 180 KB kaynak kullanılır. Eşleşmeyen düzenleme abonelikte bir kez yeniden denenir. API çağrıları ve kota hataları otomatik tekrarlanmaz.
 
-Gizli bilgi filtresi tırnaksız değerleri INI ve YAML gibi yapılandırma dosyalarında denetler. Betiklerde, notlarda ve istemlerde harf ve rakam karışımı gibi rastgele görünen tırnaksız değerleri engeller. Kaynak kodunda `password: newPassword` gibi değişkenler kullanılabilir. `password: "Required"` gibi form mesajlarına ve çeviri dosyalarındaki sözcüklere izin verilir. Tırnak içindeki kimlik bilgileri ve bilinen anahtar biçimleri korunur. `.env` gibi gizli dosyalar kapsam dışında kalır.
+Gizli bilgi filtresi tırnaksız değerleri INI ve YAML gibi yapılandırma dosyalarında denetler. Betiklerde, notlarda ve istemlerde harf ve rakam karışımı gibi rastgele görünen tırnaksız değerleri engeller. Kaynak kodunda `password: newPassword` gibi değişkenler kullanılabilir. **Required** gibi form mesajlarına ve çeviri dosyalarındaki sözcüklere izin verilir. Tırnak içindeki kimlik bilgileri ve bilinen anahtar biçimleri korunur. `.env` gibi gizli dosyalar kapsam dışında kalır.
 
 **Swift · Xcode** çevrimdışı kopyada Swift sözdizimini ve desteklenen Xcode proje, özellik listesi ve XML dosyalarını kontrol eder. Derleme veya imzalama yapmaz. Görünüm Mac temasını izler. Trio çalışırken otomatik uyku engellenir. **Trio → Çalışma bildirimleri** ile Trio arka plandayken bekleyen onaylar ve sorular için bildirim alabilirsin. Taslak veya yanıt hazır olduğunda ve çalışma hata nedeniyle durduğunda da bildirim gelir. Geçmişi açmak aynı bildirimi tekrarlamaz. **Tanılama kaydını aç** ham çıktı yerine hata türlerini ve uygulama içindeki konumlarını gösterir.
 

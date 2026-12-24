@@ -1,7 +1,7 @@
 import {count,fail,reporter,agent} from './activity.mjs'
 import {memoryGuide} from './memory.mjs'
 import {webAddress,captureSite} from './web.mjs'
-import {demand,safe,sensible} from './files.mjs'
+import {demand,safe,sensible,checkSavedText} from './files.mjs'
 import {newRun,context} from './pipeline.mjs'
 import {generate} from './providers.mjs'
 
@@ -105,6 +105,10 @@ export class Conversation {
  async drive(signal){
   const s=this.s
   demand(s.calls<s.limit,'İstek sınırına ulaşıldı. Devam etmek için onay ver.')
+  // Check the same history window used for the outgoing question before
+  // resuming a comparison, starting a provider, or counting a request.
+  checkSavedText(s.messages.slice(Math.max(s.webStart||0,s.messages.length-9)).map(m=>m.text))
+  if(s.allAgents)checkSavedText(Object.values(s.panelAnswers||{}).map(a=>a.text))
   if(s.pendingSite){
    const pending=s.pendingSite
    this.mark('trio','Siteye bağlanıyor…')

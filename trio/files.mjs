@@ -10,35 +10,71 @@ const ignored=/^(?:\..*|node_modules|vendor|dist|build|target|coverage|DerivedDa
 const secret=/(?:^|[._-])(?:auth\.json|oauth\.json|keys?\.json|keystore|google-services|googleservice-info|service.?account|id_rsa|id_ed25519|private.?key|api.?keys?|secrets?|credentials?|wp-config|kubeconfig)(?:[._-]|$)/i
 const sensitiveName=n=>secret.test(n)||/(?:^|[._-])(?:tokens?|passwords?|passwds?|bearer|access[-_]?token|refresh[-_]?token)(?:[._-]|$)/i.test(n)&&!/\.(?:[cm]?[jt]sx?|css|less|scss|vue|astro|svelte|swift|m|mm|h|py|rb|php|cs|go|rs|kt|java|dart|html?|jsx|tsx)$/i.test(n)
 const source=/^(?:Makefile|Dockerfile|Gemfile|Procfile|CMakeLists\.txt|LICENSE|README|Rakefile|.*\.(?:txt|mdx?|rst|js|cjs|mjs|jsx|ts|tsx|mts|cts|html?|css|scss|less|vue|svelte|astro|elm|rs|go|pyi?|java|kt|kts|swift|h|hpp|m|mm|metal|c|cc|cpp|cs|fs|zig|rb|php|dart|scala|lua|sh|zsh|bash|gradle|properties|gql|graphql|prisma|proto|ex|exs|json|jsonc|xml|ya?ml|toml|ini|sql|twig|liquid|erb|tf|mod|plist|strings|xcscheme|pbxproj|xcconfig|entitlements|storyboard|xib|shader|asmdef|asmref|cginc|hlsl|compute))$/i
-const assignedSecret=/(?:^|[^\w])(?:[\w.-]{1,96}[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)["']?\s*(?:[=:]\s*["']|<\/key>\s*<string>)(?!\$\(|\$\{)([^<"'\s]{8,})(?=["'<\s]|$)|\bBearer\s+[a-z0-9._-]{16,}/gim
-const plainSetting=/^[ \t]*(?:export\s+|-\s+)?(?:[\w.-]+[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)\s*[:=]\s*(?!\$\(|\$\{|process\.env\.|import\.meta\.env\.|[a-z_]\w*(?:\.[a-z_]\w*)+\s*[;,])([A-Za-z0-9_+/=.:!@%-]{8,})(?=[\s;,]|$)/gim
-const credentialPattern=/(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY|\b(?:sk-(?:proj-|ant-)?|gh[pousr]_|github_pat_|xai-|AKIA|AIza)[a-zA-Z0-9_-]{15,}|\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s@:/]{1,256}:[^\s@]{1,512}@)/i
+const credentialPattern=/(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY|\b(?:sk-(?:proj-|ant-)?|gh[pousr]_|github_pat_|xai-|AKIA|AIza)[a-zA-Z0-9_-]{15,}|\bBearer\s+[a-z0-9._-]{16,}|\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s@:/]{1,256}:[^\s@]{1,512}@)/i
 const configFile=/(?:^|\/)\.env(?:\.|$)|\.(?:env|ini|cfg|conf|ya?ml|properties|toml|xcconfig|jsonc?|plist|entitlements|pbxproj)$/i
-// An expression can select between two environment variable names (e.g. Swift's ternary).
+const scriptFile=/(?:^|\/)(?:Makefile|Dockerfile|Procfile)$|\.(?:sh|zsh|bash)$/i
+const proseFile=/(?:^|\/)(?:README|LICENSE)$|\.(?:mdx?|txt|rst)$/i
 const keyChoice=/"[A-Z][A-Z0-9_]*_API_KEY"\s*:\s*"[A-Z][A-Z0-9_]*_API_KEY"/g
-// Shell scripts and prose hold literal values. In other source files an unquoted value is a variable.
-const literalFile=/(?:^|\/)(?:Makefile|Dockerfile|Procfile|README|LICENSE)$|\.(?:sh|zsh|bash|mdx?|txt|rst)$/i
-const literalSetting=/(?:^|[^\w$])(?:[\w.-]{1,96}[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)[ \t]*[:=][ \t]*([A-Za-z0-9_+/=.:!@%-]{8,})/gim
-// Digits set real values apart from names, except in newPassword2 or user1.password.
+// All three assignment patterns capture the field name first. Keep the optional
+// prefix bounded, and use horizontal space for line-oriented settings.
+const field=/((?:[\w.-]{1,96}[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization))/.source
+const assignedSecret=new RegExp(/(?:^|[^\w])/.source+field+
+ /["']?\s*(?:([=:])\s*(["'])|<\/key>\s*<string>)(?!\$\(|\$\{)([^<"'\s]{8,})(?=["'<\s]|$)/.source,'gim')
+// Literal settings must also cover short values and passphrases with spaces.
+const quotedSetting=new RegExp(/(?:^|[^\w])/.source+field+
+ /["']?\s*[:=]\s*["'](?!\$\(|\$\{)[^"'\r\n]+/.source,'im')
+const plainSetting=new RegExp(/^[ \t]*(?:export[ \t]+|-[ \t]+)?/.source+field+
+ /[ \t]*[:=][ \t]*(?!\$\(|\$\{|process\.env\.|import\.meta\.env\.|[a-z_]\w*(?:\.[a-z_]\w*)+\s*[;,])([A-Za-z0-9_+/=.:!@%-]{8,})(?=[\s;,]|$)/.source,'gim')
+const literalSetting=new RegExp(/(?:^|[^\w$])/.source+field+
+ /[ \t]*([:=])[ \t]*([A-Za-z0-9_+/=.:!@%-]{8,})/.source,'gim')
 const looksRandom=v=>/\d/.test(v)&&!/^[a-z_]+\d{0,2}[.:!]*$/i.test(v)&&!/^[a-z_]\w*(?:\.[a-z_]\w*)+[.:!]*$/i.test(v)
-// Form messages and translations are not credentials. Other words are only trusted in translation files.
+// Require a camel-case word after a short numeric component, e.g. sha256Digest.
+// This exception is for code examples in prose, never literal shell/config values.
+const numberedName=/^[a-z][a-zA-Z]{1,48}\d{1,3}(?:[A-Z][a-z]+)+[.:!]*$/
 const labelWord=/^(?:password|passwort|required|optional|forgotten|incorrect|mismatch|too_short|too_long)[.,:;!?…*]*$/i
 const translatedWord=/^\p{L}\p{Ll}+[.,:;!?…*]*$/u
-const translation=/(?:^|\/)(?:locales?|i18n|l10n|translations?|[^/]+\.lproj)\/|(?:^|\/)(?!(?:db|ci|qa)\.)[a-z]{2}(?:[-_][a-z]{2})?\.jsonc?$|\.strings$/i
-const isLabel=(value,file)=>translation.test(file)?labelWord.test(value)||translatedWord.test(value):
- (!configFile.test(file)||/\.jsonc?$/i.test(file))&&labelWord.test(value)
-const holds=(pattern,text,test)=>{
- for(const [,value] of text.matchAll(pattern))if(value===undefined||test(value))return true
- return false
+const translation=/(?:^|\/)(?:locales?|i18n|l10n|translations?|[^/]+\.lproj)\/.*\.(?:jsonc?|ya?ml|strings)$|(?:^|\/)(?!(?:db|ci|qa)\.)[a-z]{2}(?:[-_][a-z]{2})?\.jsonc?$|\.strings$/i
+const schema=/(?:^|[./_-])(?:schema|forms?|validation)\.jsonc?$/i
+const formSource=/\.(?:[cm]?[jt]sx?|vue|svelte|astro)$/i
+function isLabel(file,key,value,op,prefix){
+ if(!/^(?:password|token)$/i.test(key))return false
+ if(translation.test(file))return labelWord.test(value)||translatedWord.test(value)
+ if(!labelWord.test(value))return false
+ if(schema.test(file))return op===':'
+ if(!formSource.test(file))return false
+ if(op==='=')return /\b(?:errors|labels|messages)\.$/i.test(prefix)
+ return op===':'&&!/^(?:password|passwort)\b/i.test(value)
 }
 export function sensible(text,file){
  if(credentialPattern.test(text))return true
- const name=file||'',config=configFile.test(name),real=value=>!isLabel(value,name)
- if(holds(assignedSecret,config?text:text.replace(keyChoice,''),real))return true
- if(config)return holds(plainSetting,text,real)
- if((file==null||literalFile.test(name))&&holds(literalSetting,text,looksRandom))return true
+ const name=file||'',config=configFile.test(name),script=scriptFile.test(name)
+ if((script||config&&!schema.test(name)&&!translation.test(name))&&quotedSetting.test(text))return true
+ const source=config||script?text:text.replace(keyChoice,'')
+ for(const match of source.matchAll(assignedSecret)){
+  const [full,key,op,quote,value]=match
+  // A label must occupy the entire quoted value, never just its first word.
+  if(!quote||source[match.index+full.length]!==quote||
+    !isLabel(name,key,value,op,source.slice(Math.max(0,match.index-16),match.index+1)))return true
+ }
+ if(config){
+  for(const [,key,value] of text.matchAll(plainSetting))if(!isLabel(name,key,value))return true
+  return false
+ }
+ if(file==null||script||proseFile.test(name)){
+  for(const [,key,op,value] of text.matchAll(literalSetting)){
+   if(!script&&numberedName.test(value)&&(op===':'||/^(?:token|password)$/.test(key)))continue
+   if(looksRandom(value))return true
+  }
+ }
  // Keep protecting pasted environment settings in prompts and diagnostic logs.
- return file==null&&text.split('\n').some(line=>/^\s*(?:export\s+)?[\w.-]+\s*=\s*[^,;]+$/.test(line)&&holds(plainSetting,line,real))
+ if(file==null)for(const line of text.split('\n')){
+  if(!/^\s*(?:export\s+)?[\w.-]+\s*=\s*[^,;]+$/.test(line))continue
+  for(const [,key,value] of line.matchAll(plainSetting)){
+   if(/^(?:token|password)$/.test(key)&&numberedName.test(value)&&!line.trimStart().startsWith('export '))continue
+   return true
+  }
+ }
+ return false
 }
 export function safe(name){
  if(typeof name!=='string'||!name||name.length>490||/[\\:\u0000-\u001f\u007f]/.test(name)||name!==name.trim())return false
@@ -90,7 +126,7 @@ function locate(root,name,create=false,dirs=[]){
  if(stat(target))demand(stat(target).isFile()&&stat(target).nlink===1,'Bağlantılı dosya atlandı • '+name)
  return target
 }
-function readLocal(f,original=f){
+function readLocal(f,original){
  if(!stat(f))return null
  demand(stat(f).size<=180000,'Dosya 180 KB sınırını aşıyor • '+path.basename(f))
  const fd=fs.openSync(f,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW)
@@ -99,15 +135,26 @@ function readLocal(f,original=f){
  demand(!t.includes('\0')&&Buffer.from(t).equals(buf)&&!sensible(t,original),'İkili veri veya olası anahtar içeren dosya atlandı • '+path.basename(f))
  return t
 }
+// A saved session may predate the current filter. Leave its local snapshots
+// untouched and validate each version before using it in model context.
+export function checkedSource(name,value){
+ demand(safe(name)&&(value===null||typeof value==='string'&&Buffer.byteLength(value)<=180000&&
+  !value.includes('\0')&&!sensible(value,name)),'Kayıtlı dosya hassas veya kapsam dışında • '+name)
+ return value
+}
+export function checkSavedText(value){
+ if(typeof value==='string')demand(!sensible(value),'Kayıtlı içerikte olası bir gizli bilgi bulundu. Yeni bir çalışma aç.')
+ else if(value&&typeof value==='object')for(const part of Object.values(value))checkSavedText(part)
+}
 export function snapshot(s,name){
- if(Object.hasOwn(s.base,name))return s.base[name]
+ if(Object.hasOwn(s.base,name))return checkedSource(name,s.base[name])
  const f=locate(s.project.root,name)
  if(stat(f))demand(s.project.files.includes(name),'Bu dosya seçilen kaynakların dışında • '+name)
- const t=readLocal(f)
+ const t=readLocal(f,name)
  s.base[name]=t
  return t
 }
-export const current=(s,name)=>Object.hasOwn(s.draft,name)?s.draft[name]:snapshot(s,name)
+export const current=(s,name)=>Object.hasOwn(s.draft,name)?checkedSource(name,s.draft[name]):snapshot(s,name)
 export const changed=s=>Object.keys(s.draft).filter(k=>s.draft[k]!==s.base[k])
 export function edit(s,items,seen,owned){
  demand(Array.isArray(items)&&items.length<=70,'Değişiklik listesi okunamadı.')
@@ -140,7 +187,8 @@ export function install(s,undo=false){
  const jobs=names.map(n=>{
   demand(s.draft[n]!==null||s.operations?.some(op=>op.from===n),'Geçersiz dosya işlemi.')
   const file=locate(root,n), from=undo?s.draft[n]:s.base[n],to=undo?s.base[n]:s.draft[n]
-  demand((from===null||typeof from==='string')&&(to===null||typeof to==='string')&&readLocal(file)===from,'Dosya sonradan değişti. İşlem durduruldu • '+n)
+  demand((from===null||typeof from==='string')&&(to===null||typeof to==='string')&&readLocal(file,n)===from,'Dosya sonradan değişti. İşlem durduruldu • '+n)
+  if(!undo)checkedSource(n,to)
   return {n,file,from,to}
  })
  const dirs=[],touched=[]
@@ -165,7 +213,7 @@ export function install(s,undo=false){
  }catch(e){
   let fail=false
   for(const j of touched.reverse())try{
-   if(j.wrote&&readLocal(j.file)===j.to)fs.unlinkSync(j.file)
+   if(j.wrote&&readLocal(j.file,j.n)===j.to)fs.unlinkSync(j.file)
    if(j.bak){fs.linkSync(j.bak,j.file);fs.unlinkSync(j.bak)}
    if(j.tmp&&stat(j.tmp))fs.unlinkSync(j.tmp)
   }catch{fail=true}
@@ -195,7 +243,7 @@ export function stageFiles(s,operations=[]){
   const {from,to}=op
   demand(!s.demo&&safe(from)&&s.project.files.includes(from)&&!occupied.has(lower(from)),'Geçersiz dosya işlemi.')
   const text=current(copy,from),f=locate(s.project.root,from)
-  demand(text!==null&&readLocal(f)===copy.base[from]&&!copy.conflicts?.[from],'Dosya sonradan değişti. İşlem durduruldu • '+from)
+  demand(text!==null&&readLocal(f,from)===copy.base[from]&&!copy.conflicts?.[from],'Dosya sonradan değişti. İşlem durduruldu • '+from)
   occupied.add(lower(from))
   copy.fileModes[from]=stat(f).mode&0o777
   if(to!==null){

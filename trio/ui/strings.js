@@ -1,6 +1,8 @@
 'use strict'
 // Translate only Trio status strings. Never rewrite generated answers, project text or diffs.
 const notices={
+ "Kayıtlı dosya hassas veya kapsam dışında • ":"Saved file may contain sensitive data or is outside scope. Check the file and replan • ",
+ "Kayıtlı içerikte olası bir gizli bilgi bulundu. Yeni bir çalışma aç.":"Saved text may contain a secret. Start a new session.",
  "İstek sınırı artırıldı.":"Request cap increased.",
  "Yanıtlar karşılaştırılıyor…":"Comparing answers…",
  "Geçersiz model veya efor.":"Unavailable model or effort setting. Choose a subscription default.",
