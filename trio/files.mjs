@@ -10,19 +10,35 @@ const ignored=/^(?:\..*|node_modules|vendor|dist|build|target|coverage|DerivedDa
 const secret=/(?:^|[._-])(?:auth\.json|oauth\.json|keys?\.json|keystore|google-services|googleservice-info|service.?account|id_rsa|id_ed25519|private.?key|api.?keys?|secrets?|credentials?|wp-config|kubeconfig)(?:[._-]|$)/i
 const sensitiveName=n=>secret.test(n)||/(?:^|[._-])(?:tokens?|passwords?|passwds?|bearer|access[-_]?token|refresh[-_]?token)(?:[._-]|$)/i.test(n)&&!/\.(?:[cm]?[jt]sx?|css|less|scss|vue|astro|svelte|swift|m|mm|h|py|rb|php|cs|go|rs|kt|java|dart|html?|jsx|tsx)$/i.test(n)
 const source=/^(?:Makefile|Dockerfile|Gemfile|Procfile|CMakeLists\.txt|LICENSE|README|Rakefile|.*\.(?:txt|mdx?|rst|js|cjs|mjs|jsx|ts|tsx|mts|cts|html?|css|scss|less|vue|svelte|astro|elm|rs|go|pyi?|java|kt|kts|swift|h|hpp|m|mm|metal|c|cc|cpp|cs|fs|zig|rb|php|dart|scala|lua|sh|zsh|bash|gradle|properties|gql|graphql|prisma|proto|ex|exs|json|jsonc|xml|ya?ml|toml|ini|sql|twig|liquid|erb|tf|mod|plist|strings|xcscheme|pbxproj|xcconfig|entitlements|storyboard|xib|shader|asmdef|asmref|cginc|hlsl|compute))$/i
-const assignedSecret=/(?:^|[^\w])(?:[\w.-]{1,96}[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)["']?\s*(?:[=:]\s*["']|<\/key>\s*<string>)(?!\$\(|\$\{)[^<"'\s]{8,}(?=["'<\s]|$)|\bBearer\s+[a-z0-9._-]{16,}/im
-const plainSetting=/^\s*(?:export\s+|-\s+)?(?:[\w.-]+[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)\s*[:=]\s*(?!\$\(|\$\{|process\.env\.|import\.meta\.env\.|[a-z_]\w*(?:\.[a-z_]\w*)+\s*[;,])[A-Za-z0-9_+/=.:!@%-]{8,}(?=[\s;,]|$)/im
-const credentialPattern=/(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY|\b(?:sk-(?:proj-|ant-)?|gh[pousr]_|github_pat_|xai-|AKIA|AIza)[a-zA-Z0-9_-]{15,}|\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s@]+:[^\s@]+@)/i
+const assignedSecret=/(?:^|[^\w])(?:[\w.-]{1,96}[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)["']?\s*(?:[=:]\s*["']|<\/key>\s*<string>)(?!\$\(|\$\{)([^<"'\s]{8,})(?=["'<\s]|$)|\bBearer\s+[a-z0-9._-]{16,}/gim
+const plainSetting=/^[ \t]*(?:export\s+|-\s+)?(?:[\w.-]+[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)\s*[:=]\s*(?!\$\(|\$\{|process\.env\.|import\.meta\.env\.|[a-z_]\w*(?:\.[a-z_]\w*)+\s*[;,])([A-Za-z0-9_+/=.:!@%-]{8,})(?=[\s;,]|$)/gim
+const credentialPattern=/(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY|\b(?:sk-(?:proj-|ant-)?|gh[pousr]_|github_pat_|xai-|AKIA|AIza)[a-zA-Z0-9_-]{15,}|\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s@:/]{1,256}:[^\s@]{1,512}@)/i
 const configFile=/(?:^|\/)\.env(?:\.|$)|\.(?:env|ini|cfg|conf|ya?ml|properties|toml|xcconfig|jsonc?|plist|entitlements|pbxproj)$/i
 // An expression can select between two environment variable names (e.g. Swift's ternary).
 const keyChoice=/"[A-Z][A-Z0-9_]*_API_KEY"\s*:\s*"[A-Z][A-Z0-9_]*_API_KEY"/g
+// Shell scripts and prose hold literal values. In other source files an unquoted value is a variable.
+const literalFile=/(?:^|\/)(?:Makefile|Dockerfile|Procfile|README|LICENSE)$|\.(?:sh|zsh|bash|mdx?|txt|rst)$/i
+const literalSetting=/(?:^|[^\w$])(?:[\w.-]{1,96}[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)[ \t]*[:=][ \t]*([A-Za-z0-9_+/=.:!@%-]{8,})/gim
+// Digits set real values apart from names, except in newPassword2 or user1.password.
+const looksRandom=v=>/\d/.test(v)&&!/^[a-z_]+\d{0,2}[.:!]*$/i.test(v)&&!/^[a-z_]\w*(?:\.[a-z_]\w*)+[.:!]*$/i.test(v)
+// Form messages and translations are not credentials. Other words are only trusted in translation files.
+const labelWord=/^(?:password|passwort|required|optional|forgotten|incorrect|mismatch|too_short|too_long)[.,:;!?…*]*$/i
+const translatedWord=/^\p{L}\p{Ll}+[.,:;!?…*]*$/u
+const translation=/(?:^|\/)(?:locales?|i18n|l10n|translations?|[^/]+\.lproj)\/|(?:^|\/)(?!(?:db|ci|qa)\.)[a-z]{2}(?:[-_][a-z]{2})?\.jsonc?$|\.strings$/i
+const isLabel=(value,file)=>translation.test(file)?labelWord.test(value)||translatedWord.test(value):
+ (!configFile.test(file)||/\.jsonc?$/i.test(file))&&labelWord.test(value)
+const holds=(pattern,text,test)=>{
+ for(const [,value] of text.matchAll(pattern))if(value===undefined||test(value))return true
+ return false
+}
 export function sensible(text,file){
  if(credentialPattern.test(text))return true
- const config=configFile.test(file||'')
- if(assignedSecret.test(config?text:text.replace(keyChoice,'')))return true
- if(config)return plainSetting.test(text)
+ const name=file||'',config=configFile.test(name),real=value=>!isLabel(value,name)
+ if(holds(assignedSecret,config?text:text.replace(keyChoice,''),real))return true
+ if(config)return holds(plainSetting,text,real)
+ if((file==null||literalFile.test(name))&&holds(literalSetting,text,looksRandom))return true
  // Keep protecting pasted environment settings in prompts and diagnostic logs.
- return file==null&&text.split('\n').some(line=>/^\s*(?:export\s+)?[\w.-]+\s*=\s*[^,;]+$/.test(line)&&plainSetting.test(line))
+ return file==null&&text.split('\n').some(line=>/^\s*(?:export\s+)?[\w.-]+\s*=\s*[^,;]+$/.test(line)&&holds(plainSetting,line,real))
 }
 export function safe(name){
  if(typeof name!=='string'||!name||name.length>490||/[\\:\u0000-\u001f\u007f]/.test(name)||name!==name.trim())return false
