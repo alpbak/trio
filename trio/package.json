@@ -1,0 +1,1 @@
+{"name":"trio-mac","version":"1.7.0","private":true,"type":"module","dependencies":{"ipaddr.js":"2.5.0","playwright-core":"1.66.1"}}
