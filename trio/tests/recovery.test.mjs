@@ -219,6 +219,38 @@ test('plain settings are file-aware and real credential formats stay blocked',t=
  assert.throws(()=>edit(s,[{path:'app.ini',before:'mode=local',after:'TOKEN = 0123456789abc'}],['app.ini'],['app.ini']))
  assert.throws(()=>stageFiles(s,[{from:'app.py',to:'copy.yaml'}]))
 })
+test('unquoted secrets stay blocked in scripts, notes and prompts while variable names pass',t=>{
+ const files={'deploy.sh':'export API_TOKEN=abcdef0123456789abcd','README.md':'DB_PASSWORD=Xk29fjQ0zz81','notes.txt':'password: Xk29fjQ0zz81',
+  Makefile:'API_TOKEN = abcdef0123456789abcd',Dockerfile:'ENV API_KEY=abcdef0123456789abcd'}
+ const s=fixture(t,files)
+ for(const [name,text] of Object.entries(files)){
+  assert(sensible(text,name),name);assert(sensible(text),'prompt '+name)
+  assert.throws(()=>snapshot(s,name))
+ }
+ assert.deepEqual(Object.keys(context(s,'plan').files),[])
+ assert(sensible('my password: Xk29fjQ0zz81 please'))
+ for(const text of ['password: newPassword2,','password: user1.password','token: $API_TOKEN_2024','API_TOKEN=$(get-token 12345678)']){
+  for(const name of ['deploy.sh','notes.md',undefined])assert(!sensible(text,name),text)
+ }
+ assert(!sensible('token = sha256Digest','app.py'))
+})
+test('form labels and translations pass without exposing quoted credentials',()=>{
+ for(const [text,name] of [['{password: "Required"}','form.ts'],['errors.password = "required"','form.ts'],['{"password":"Password"}','schema.json'],
+  ['{"password": "Passwort"}','de.json'],['{"token": "Anahtarı", "password": "Şifreniz"}','locales/tr/common.json'],
+  ['password: Passwort','config/locales/de.yml'],['"password" = "Contraseña";','es.lproj/Localizable.strings']])assert(!sensible(text,name),text)
+ for(const [text,name] of [['{password: "Required", token: "private-value"}','form.ts'],['{"password": "Sunshine"}','settings.json'],
+  ['password: "Password"','compose.yaml'],['password: Sunshine','db.yml'],['{"password": "Sunshine"}','db.json'],['password=password','app.ini'],['{"password": "Xk29fjQ0zz81"}','de.json'],['{"password": "xKqPzRtYw"}','locales/de.json'],
+  ['{"password": "Passwort", "api_key": "abcd-efgh-ijkl"}','de.json'],['password = "Sunshine"','app.py']])assert(sensible(text,name),text)
+})
+test('the secret filter stays fast on repeated addresses, blank lines and long tokens',()=>{
+ const start=performance.now()
+ for(const [text,name] of [['postgres://a:','app.ts'],['\n','app.yml'],['\n',undefined],['password_','notes.md'],['a.b-','app.yml'],['token = ','notes.md']]){
+  sensible(text.repeat(Math.floor(180000/text.length)),name)
+ }
+ assert(performance.now()-start<5000)
+ assert(sensible('postgres://admin:pa/ss:word@db.example/app','app.ts'))
+ assert(!sensible('postgres://localhost:5432/app','app.ts'))
+})
 test('a rename with no content edits leaves no draft or destination when removed',t=>{
  const s=fixture(t),op={from:'one.ts',to:'dest.ts'}
  Object.assign(s,stageFiles(s,[op]))
