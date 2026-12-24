@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import {execFileSync} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
 import {newRun,Pipeline} from '../pipeline.mjs'
 import {project} from '../files.mjs'
@@ -13,6 +14,44 @@ function temp(t){
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
  return dir
 }
+test('Mac notices distinguish live results, retries, failures, approvals and history', {skip:!mac},t=>{
+ const dir=temp(t)
+ const code=fs.readFileSync(new URL('../RunAlerts.swift',import.meta.url),'utf8')
+ fs.writeFileSync(dir+'/test.swift',code+`
+var alerts = RunAlerts()
+func show(_ state:String, _ id:String = "run", _ token:String? = nil) -> RunNotice? {
+    alerts.update(id:id, state:state, approvalToken:token)
+}
+precondition(show("ready") == nil)
+precondition(show("error", "old") == nil)
+precondition(show("running") == nil)
+precondition(show("approve") == .approval)
+precondition(show("approve") == nil)
+precondition(show("running") == .clear)
+precondition(show("running", "run", "one") == .api("one"))
+precondition(show("running", "run", "one") == nil)
+precondition(show("running", "run", "two") == .api("two"))
+precondition(show("running") == .clear)
+precondition(show("ask") == .decision)
+precondition(show("running") == .clear)
+precondition(show("ready") == .ready)
+precondition(show("ready") == nil)
+precondition(show("applied") == .clear)
+precondition(show("running") == nil)
+precondition(show("error") == .stopped)
+precondition(show("error") == nil)
+precondition(show("running") == .clear)
+precondition(show("error") == .stopped)
+precondition(show("running") == .clear)
+precondition(show("answered") == .answered)
+precondition(show("running") == .clear)
+precondition(show("paused") == nil)
+precondition(show("ready", "old") == nil)
+precondition(RunNotice.ready.message(english:true).contains("ready for review"))
+precondition(RunNotice.stopped.message(english:false).contains("durdu"))
+`)
+ execFileSync('/usr/bin/swift',['-module-cache-path',dir+'/modules',dir+'/test.swift'],{timeout:30000})
+})
 test('isolated Node test can read a draft but not the real project', {skip:!mac},async t=>{
  const dir=temp(t)
  fs.writeFileSync(dir+'/x.js','const x=1')

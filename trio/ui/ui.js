@@ -227,7 +227,7 @@ window.receive=m=>{
  if(m.kind==='history')return historyView(m)
  if(m.kind==='apiSaved'){if(m.file)refreshKeyView();else{closeModal();toast(L('Bütçe kaydedildi.','Budget saved.'))}return}
  if(m.kind==='activity')return onActivity(m)
- if(m.kind==='state'){S=m;language=m.lang||'tr';document.documentElement.lang=language;name.you=L('Sen','You');update()}
+ if(m.kind==='state'){syncUnstaged(S.run,m.run);S=m;language=m.lang||'tr';document.documentElement.lang=language;name.you=L('Sen','You');update()}
  if(m.kind==='memory')showBook(m)
  if(m.kind==='error')toast(apiMessage(m.text))
  if(m.kind==='files')modal==='awaitFiles'?taskFiles(m.list):fileList(m.list)

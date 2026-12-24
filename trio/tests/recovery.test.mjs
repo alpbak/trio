@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import {execFileSync} from 'node:child_process'
 import {setTimeout as delay} from 'node:timers/promises'
 import {Pipeline,newRun,context} from '../pipeline.mjs'
 import {newChat,Conversation} from '../conversation.mjs'
-import {project,install,safe,sensible,stageFiles,snapshot,changed,refreshDraft} from '../files.mjs'
+import {project,install,safe,sensible,stageFiles,snapshot,changed,refreshDraft,edit} from '../files.mjs'
 import {apiRequest,quote} from '../api-client.mjs'
 import {preferences} from '../activity.mjs'
 import {cliOutput} from '../providers.mjs'
@@ -28,6 +29,26 @@ const review={type:'review',summary:'Look again',issues:['Check the separator'],
 const work=(...changes)=>({type:'work',summary:'Done',changes})
 const one=(before,after)=>({path:'one.ts',before,after})
 const payload=body=>JSON.parse(body.split('\n').at(-1))
+
+test('history finds Turkish dotted and dotless I in prompts and project names in either UI language',t=>{
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'trio-search-'))
+ t.after(()=>fs.rmSync(home,{recursive:true,force:true}))
+ const dir=path.join(home,'Library/Application Support/Trio/Sessions')
+ fs.mkdirSync(dir,{recursive:true})
+ const s=newRun({name:'IŞIK',root:'',files:[]},'İstanbul API')
+ fs.writeFileSync(path.join(dir,s.id+'.json'),JSON.stringify(s))
+ for(const lang of ['tr','en']){
+  fs.writeFileSync(path.join(dir,'../Language'),lang)
+  const queries=['istanbul','ışık','I\u0307STANBUL','api','izmir']
+  const input=queries.map(query=>JSON.stringify({action:'history',value:{query}})+'\n').join('')
+  const out=execFileSync(process.execPath,['main.mjs'],{input,encoding:'utf8',cwd:path.resolve(import.meta.dirname,'..'),
+   env:{HOME:home,PATH:'/usr/bin:/bin'},timeout:8000})
+  const history=out.trim().split('\n').map(row=>JSON.parse(row))
+  assert.deepEqual(history.map(h=>h.total),[1,1,1,1,0])
+  assert.equal(history[0].rows[0].prompt,s.prompt)
+  assert(!Object.hasOwn(history[0].rows[0],'search'))
+ }
+})
 
 test('replan merges nonoverlap, refreshes snapshots and preserves user edits through undo',async t=>{
  const original='first\nmiddle\nother\nlast\n'
@@ -160,6 +181,96 @@ test('replanning a deletion invalidates approval if the source was changed',t=>{
  Object.assign(s,stageFiles(s,[{from:'one.ts',to:null}]))
  fs.writeFileSync(s.project.root+'/one.ts','user version');refreshDraft(s)
  assert.deepEqual(s.operations,[]);assert.deepEqual(changed(s),[])
+})
+test('password reset references and the Swift API key picker survive reading, editing and apply',async t=>{
+ const swift=fs.readFileSync(new URL('../Trio.swift',import.meta.url),'utf8')
+ const fields='  password: newPassword,\n  token: accessToken,'
+ assert(!sensible(fields))
+ assert(!sensible('"OPENAI_API_KEY" : "ANTHROPIC_API_KEY"','Trio.swift'))
+ const s=fixture(t,{'reset-password.tsx':'submit({\n  ...values,\n})','Trio.swift':swift,'client.py':'token = accessToken\n'})
+ assert.equal(snapshot(s,'Trio.swift'),swift)
+ assert.equal(snapshot(s,'client.py'),'token = accessToken\n')
+ const e=new Pipeline(s,()=>{},async()=>{
+  if(s.phase==='plan')return plan(task(['reset-password.tsx','Trio.swift']))
+  if(s.phase==='review')return review
+  return work({path:'reset-password.tsx',before:'  ...values,',after:fields},
+   {path:'Trio.swift',before:'import Cocoa',after:'import Cocoa // test'})
+ })
+ e.start();await wait(s,'approve');e.act('accept',s.plan);await wait(s,'ready')
+ assert.equal(s.calls,3)
+ e.act('apply',s.id)
+ assert.equal(fs.readFileSync(s.project.root+'/reset-password.tsx','utf8'),'submit({\n'+fields+'\n})')
+ assert.match(fs.readFileSync(s.project.root+'/Trio.swift','utf8'),/^import Cocoa \/\/ test/)
+})
+test('plain settings are file-aware and real credential formats stay blocked',t=>{
+ const setting='password: newPassword'
+ for(const name of ['app.py','app.tsx','App.swift','notes.md'])assert.equal(sensible(setting,name),false,name)
+ for(const name of ['.env','.env.local','test.ini','test.yaml','test.yml','test.properties','test.xcconfig','test.toml']){
+  assert(sensible(setting,name),name)
+ }
+ for(const name of ['app.py','App.swift','test.yml']){
+  assert(sensible('const password = "private-value"',name))
+  assert(sensible('data.password = "private-value"',name))
+  assert(sensible('let value = "sk-proj-'+'x'.repeat(25)+'"',name))
+  assert(sensible('"OPENAI_API_KEY": "actual-private-value"',name))
+ }
+ const s=fixture(t,{'app.py':setting,'config.yml':setting,'app.ini':'mode=local'})
+ assert.throws(()=>snapshot(s,'config.yml'))
+ assert.throws(()=>edit(s,[{path:'app.ini',before:'mode=local',after:'TOKEN = 0123456789abc'}],['app.ini'],['app.ini']))
+ assert.throws(()=>stageFiles(s,[{from:'app.py',to:'copy.yaml'}]))
+})
+test('a rename with no content edits leaves no draft or destination when removed',t=>{
+ const s=fixture(t),op={from:'one.ts',to:'dest.ts'}
+ Object.assign(s,stageFiles(s,[op]))
+ s.state='approve';s.plan=plan(task([]))
+ const e=new Pipeline(s,()=>{})
+ e.act('unstage',{...op,id:s.id,round:s.round})
+ assert.deepEqual(changed(s),[])
+ assert.deepEqual(s.operations,[])
+ assert.throws(()=>install(s),/Uygulanacak/)
+ assert.equal(fs.readFileSync(s.project.root+'/one.ts','utf8'),'original')
+ assert(!fs.existsSync(s.project.root+'/'+op.to))
+})
+test('remove a staged deletion during replan, keep other edits and apply safely after reopening',async t=>{
+ let s=fixture(t)
+ const op={from:'two.ts',to:null}
+ const caller=async()=>s.phase==='plan'?plan(task(['one.ts'])):s.phase==='review'?review:
+  s.round===1?work(one('original','edited')):work()
+ let e=new Pipeline(s,()=>{},caller)
+ e.start();await wait(s,'approve')
+ e.act('accept',{...s.plan,operations:[op]});await wait(s,'ready')
+ assert.throws(()=>e.act('unstage',{...op,id:s.id,round:s.round}))
+ e.act('replan','keep two.ts after all');await wait(s,'approve')
+ s=JSON.parse(JSON.stringify(s));e=new Pipeline(s,()=>{},caller)
+ const cancel={...op,id:s.id,round:s.round}
+ assert.throws(()=>e.act('unstage',{...cancel,round:1}))
+ assert.throws(()=>e.act('unstage',{...cancel,to:'other.ts'}))
+ const calls=s.calls
+ e.act('unstage',cancel)
+ assert.equal(s.calls,calls);assert.equal(s.state,'approve')
+ assert.deepEqual(s.operations,[]);assert.deepEqual(changed(s),['one.ts'])
+ assert.throws(()=>e.act('unstage',cancel))
+ s=JSON.parse(JSON.stringify(s));e=new Pipeline(s,()=>{},caller)
+ e.act('accept',s.plan);await wait(s,'ready');e.act('apply',s.id)
+ assert.equal(fs.readFileSync(s.project.root+'/two.ts','utf8'),'second')
+ assert.equal(fs.readFileSync(s.project.root+'/one.ts','utf8'),'edited')
+})
+test('removing a rename restores edits to the original path, independent of other actions',t=>{
+ const s=fixture(t),op={from:'one.ts',to:'lib/name.ts'},del={from:'two.ts',to:null}
+ snapshot(s,'two.ts');s.draft['two.ts']='earlier draft'
+ Object.assign(s,stageFiles(s,[op,del]))
+ s.draft[op.to]='edited after rename';refreshDraft(s)
+ s.state='approve';s.plan=plan(task([op.to]));const e=new Pipeline(s,()=>{})
+ e.act('unstage',{...op,id:s.id,round:s.round})
+ assert.deepEqual(s.operations,[del]);assert.deepEqual(s.plan.tasks[0].files,[op.from])
+ assert(!Object.hasOwn(s.draft,op.to));assert(!Object.hasOwn(s.base,op.to))
+ assert(!Object.hasOwn(s.fileModes,op.to));assert.equal(s.draft[op.from],'edited after rename')
+ e.act('unstage',{...del,id:s.id,round:s.round})
+ assert.equal(s.draft[del.from],'earlier draft')
+ install(s)
+ assert(!fs.existsSync(s.project.root+'/'+op.to))
+ assert.equal(fs.readFileSync(s.project.root+'/one.ts','utf8'),'edited after rename')
+ install(s,true);assert.equal(fs.readFileSync(s.project.root+'/two.ts','utf8'),'second')
 })
 const compare={type:'comparison',summary:'Summary',agreement:'Common',differences:'Different'}
 test('ask all preserves independent answers through restart and retries only the missing response',async t=>{

@@ -1,4 +1,4 @@
-# Trio 1.7 · Mac
+# Trio 1.7.1 · Mac
 
 ## English quick start
 
@@ -11,21 +11,23 @@ Open **Connections** to check sign-ins and review each provider’s extra spendi
 - **Project memory** lets you edit, pin or remove notes shared by the three agents for this folder. You can also disable automatic saving or memory use. Changes affect the next request. General chat and website-only reviews stay separate.
 - **Plan** requires a project folder. Open **Lead** to choose a connected leader and set a task count from 1 to 12, or let the leader decide. Connect the leader, assigned agents and final reviewer. The leader can take tasks. Trio suggests a reviewer without assigned edits whenever possible.
 
-### What changed in 1.7
+### What changed in 1.7.1
 
 **Ask all three** works in Ask and Review website. The three signed-in agents respond independently. The selected agent makes a fourth request to compare their replies. Expand the individual answers and check the original evidence. Each follow-up repeats this process. Extra file reads count separately. Chats start with 14 requests. At the limit you can approve six more. This mode uses subscriptions only. On failure, resume just the missing work, or compare two completed answers. Adding instructions on resume requests fresh answers from all three.
 
-**Search all** beside History opens all local sessions, 50 at a time. Search by project or initial message. Deleting an entry also removes its local snapshots, undo data and automatic notes. Project files, edited notes, pinned notes and usage records are preserved.
+**Search all** beside History opens all local sessions, 50 at a time. Search by project or initial message. Turkish searches such as `istanbul` and `ışık` match `İstanbul` and `IŞIK` in either language. Deleting an entry also removes its local snapshots, undo data and automatic notes. Project files, edited notes, pinned notes and usage records are preserved.
 
 **Plan and review** lets you choose a reviewer separately. Each task has optional subscription model and effort controls. Defaults use the signed-in client. Model availability varies by plan. Switching the assigned agent resets its model options. Input and output counts appear with ↓ and ↑ when reported. API requests always use the fixed model shown at approval. The default API effort is medium and the output cap is 32,768 tokens including reasoning. Incomplete replies can still consume credits.
 
 **Draft recovery** reloads current files on Replan, merges non-overlapping edits and retains conflicting proposals for inspection. Assign a conflicting file to a task to reconcile the versions, or choose **Keep disk version** to drop that proposal. If a file leaves the approved scope, keep its disk version. Your current project stays unchanged until Apply. Approve each new plan. The next plan receives the earlier review. **Fix these issues** starts a focused revision. Check the failed output before choosing to share it with the team for that round. The previous local check is selected again for the next approval.
 
-**File handling** supports up to 20 editable paths totalling 180 KB per task. Split larger tasks. Unsupported or private paths are removed from generated plans and flagged. Text-based Xcode and Unity formats are supported. One automatic subscription retry is allowed for an exact-text mismatch. Direct API requests and quota errors never retry automatically. Add **Rename or delete files** operations manually in the plan. Use the new path for edits. Renames require a new, unused relative path. The final confirmation lists both the removal and the new file. Undo checks for intervening edits. New project directories use 0755. Private app data remains restricted.
+**File handling** supports up to 20 editable paths totalling 180 KB per task. Split larger tasks. Unsupported or private paths are removed from generated plans and flagged. Text-based Xcode and Unity formats are supported. One automatic subscription retry is allowed for an exact-text mismatch. Direct API requests and quota errors never retry automatically. Add **Rename or delete files** operations manually in the plan. Use the new path for edits. After **Request changes**, use **Remove** beside an **Already staged** action to cancel it. A note alone does not cancel a file operation. Removing a rename returns draft edits to the original path. Removing a deletion restores the earlier draft when available. The project stays unchanged until **Apply changes**. Renames require a new, unused relative path. The final confirmation lists both the removal and the new file. Undo checks for intervening edits. New project directories use 0755. Private app data remains restricted.
 
 **Swift · Xcode** parses changed Swift files and checks property lists, entitlements, project metadata and storyboard or scheme XML in an offline temporary copy. It does not build, link, sign or run an Xcode target.
 
-**Mac settings** follow the system appearance. The Mac stays awake during active work. Use **Trio → Approval notifications** to opt into alerts when a plan, decision or API approval is waiting in the background. The Dock badge works independently. **Trio → Open diagnostics log** shows a size-limited record of process error categories and internal locations. It omits raw process output.
+The secret filter checks unquoted assignments in configuration files such as INI and YAML. Ordinary source references like `password: newPassword` are allowed. Quoted credentials and recognizable key formats remain protected. Hidden files such as `.env` remain outside the project scope.
+
+**Mac settings** follow the system appearance. The Mac stays awake during active work. Use **Trio → Run notifications** for background alerts when a plan, question or API approval needs attention, a draft or answer is ready, or a run stops with an error. Reopening a completed session does not repeat the alert. The Dock badge works independently. **Trio → Open diagnostics log** shows a size-limited record of process error categories and internal locations. It omits raw process output.
 
 ### Included credits only
 
@@ -69,19 +71,21 @@ Session history, saved source snapshots, drafts, undo data and memory live under
 
 Trio logosunun yanındaki **EN** veya **TR** düğmesi arayüzü, Mac menülerini ve sonraki model yanıtlarının dilini değiştirir. Tercihin bu Mac’te saklanır. Önceki mesajların ve notların metni korunur.
 
-Trio 1.7’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfanın masaüstü ve mobil görünümlerini inceleyebilir veya **Plan hazırla** ile üç ajanı birlikte çalıştırabilirsin. Soru ve web incelemesi proje dosyalarını değiştirmez.
+Trio 1.7.1’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfanın masaüstü ve mobil görünümlerini inceleyebilir veya **Plan hazırla** ile üç ajanı birlikte çalıştırabilirsin. Soru ve web incelemesi proje dosyalarını değiştirmez.
 
-## 1.7 ile gelen yenilikler
+## 1.7.1 ile gelen yenilikler
 
-**Üçüne sor** seçeneğinde üç ajan ayrı yanıt verir. Seçilen ajan dördüncü istekte ortak noktaları ve farkları özetler. Her takip sorusu aynı şekilde çalışır. Sadece abonelikler kullanılır. Yanıtlardan biri eksikse yalnızca eksik adımı sürdür veya mevcut iki yanıtı karşılaştır. Yeni talimat eklersen üç ajan da tekrar yanıtlar. Geçmişteki **Tümü** ile proje adına veya ilk mesaja göre eski çalışmaları ara, aç veya sil.
+**Üçüne sor** seçeneğinde üç ajan ayrı yanıt verir. Seçilen ajan dördüncü istekte ortak noktaları ve farkları özetler. Her takip sorusu aynı şekilde çalışır. Sadece abonelikler kullanılır. Yanıtlardan biri eksikse yalnızca eksik adımı sürdür veya mevcut iki yanıtı karşılaştır. Yeni talimat eklersen üç ajan da tekrar yanıtlar. Geçmişteki **Tümü** ile proje adına veya ilk mesaja göre eski çalışmaları ara, aç veya sil. Her iki dilde de `istanbul` araması `İstanbul` ile, `ışık` araması `IŞIK` ile eşleşir.
 
 **Son inceleme** için mümkünse düzenleme yapmayacak bir ajan önerilir. Görev başına abonelik modeli ve efor seçebilirsin. Kullanılabilir modeller aboneliğine bağlıdır. Giriş ve çıkış jetonları bildirildiğinde ↓ ve ↑ ile görünür. Doğrudan API çağrılarında onay ekranındaki sabit model kullanılır. Varsayılan efor orta, düşünme dahil üst sınır 32.768 çıktı jetonudur. Yarım kalan yanıtlar da kredi tüketebilir.
 
 **Planı yenile** diskteki sürümleri okur ve çakışmayan değişiklikleri birleştirir. Çakışan düzenlemeyi incele. İki sürümü uzlaştırmak için dosyayı bir göreve ata veya önceki öneriden vazgeçmek için **Disktekini koru** seçeneğini kullan. Önceki inceleme bulguları yeni plana taşınır. **Sorunları düzelt** ile yeni tur başlatabilirsin. Başarısız test çıktısını yalnızca kontrol edip paylaşımı onayladığında ekip alır. Aynı kontrol yeni planda tekrar seçili gelir.
 
-**Dosyayı taşı veya sil** işlemlerini plana kendin eklersin. Yeni yol boşta olmalı. Değişiklikler son onaya kadar taslakta bekler. Çalışma dizinlerinde yeni klasörler 0755 izniyle açılır. Görev başına en çok 20 düzenlenebilir dosya ve toplam 180 KB kaynak kullanılır. Eşleşmeyen düzenleme abonelikte bir kez yeniden denenir. API çağrıları ve kota hataları otomatik tekrarlanmaz.
+**Dosyayı taşı veya sil** işlemlerini plana kendin eklersin. Yeni yol boşta olmalı. **Düzeltme iste** sonrasında, **Taslakta bekliyor** bölümündeki **Kaldır** düğmesiyle bir işlemi iptal edebilirsin. Tek başına not yazmak işlemi iptal etmez. Taşımayı iptal ettiğinde düzenlemeler eski dosya yoluna döner. Silmeyi iptal ettiğinde varsa önceki taslak geri gelir. Değişiklikler son onaya kadar taslakta bekler. Çalışma dizinlerinde yeni klasörler 0755 izniyle açılır. Görev başına en çok 20 düzenlenebilir dosya ve toplam 180 KB kaynak kullanılır. Eşleşmeyen düzenleme abonelikte bir kez yeniden denenir. API çağrıları ve kota hataları otomatik tekrarlanmaz.
 
-**Swift · Xcode** çevrimdışı kopyada Swift sözdizimini ve desteklenen Xcode proje, özellik listesi ve XML dosyalarını kontrol eder. Derleme veya imzalama yapmaz. Görünüm Mac temasını izler. Trio çalışırken otomatik uyku engellenir. **Trio → Onay bildirimleri** ile bekleyen kararları öğrenebilirsin. **Tanılama kaydını aç** ham çıktı yerine hata türlerini ve uygulama içindeki konumlarını gösterir.
+Gizli bilgi filtresi tırnaksız değerleri INI ve YAML gibi yapılandırma dosyalarında denetler. Kaynak kodunda `password: newPassword` gibi değişkenler kullanılabilir. Tırnak içindeki kimlik bilgileri ve bilinen anahtar biçimleri korunur. `.env` gibi gizli dosyalar kapsam dışında kalır.
+
+**Swift · Xcode** çevrimdışı kopyada Swift sözdizimini ve desteklenen Xcode proje, özellik listesi ve XML dosyalarını kontrol eder. Derleme veya imzalama yapmaz. Görünüm Mac temasını izler. Trio çalışırken otomatik uyku engellenir. **Trio → Çalışma bildirimleri** ile Trio arka plandayken bekleyen onaylar ve sorular için bildirim alabilirsin. Taslak veya yanıt hazır olduğunda ve çalışma hata nedeniyle durduğunda da bildirim gelir. Geçmişi açmak aynı bildirimi tekrarlamaz. **Tanılama kaydını aç** ham çıktı yerine hata türlerini ve uygulama içindeki konumlarını gösterir.
 
 ## İlk açılış
 

@@ -41,7 +41,9 @@ function planEditor(s){
  <textarea class="paths" rows="2" maxlength="10000" id="paths${i}" placeholder="${L('Her satıra bir yol. Boşsa salt okunur.','One path per line. Empty for read-only.')}">${esc(t.files.join('\n'))}</textarea></div></section>`).join('')}</div>
  <div class="between"><label class="check"><input id="parallel" type="checkbox" ${p.parallel?'checked':''}>${L('Bağımsız görevleri paralel çalıştır','Run independent tasks in parallel')}</label>
  ${btn('taskAdd',L('Görev ekle','Add task'),'outline sm','add','',p.tasks.length>=12)}</div>
- ${s.operations?.length?`<div class="alert wrap">${L('Taslakta bekliyor','Already staged')} · ${s.operations.map(op=>esc(op.from)+' → '+(op.to?esc(op.to):L('Sil','Delete'))).join(', ')}</div>`:''}
+ ${s.operations?.length?`<div class="alert stack"><b>${L('Taslakta bekliyor','Already staged')}</b>
+ ${s.operations.map((op,i)=>`<div class="between"><span class="wrap">${esc(op.from)} → ${op.to?esc(op.to):L('Sil','Delete')}</span>
+ ${btn('taskUnstage',L('Kaldır','Remove'),'sm outline','',i)}</div>`).join('')}</div>`:''}
  ${fileActions(s,p)}
  <p class="note">${L('Tek başına çalışan bir görev, öncekilerin bitmesini bekler ve sonrakileri bekletir. Ortak dosya veya ajan kullanan görevler sırayla yürür.','A solo task waits for all previous tasks and blocks later ones. Tasks sharing files or agents run in order.')}</p>
  ${s.demo?'':`<div class="box localChoice stack">
@@ -72,7 +74,23 @@ function taskFiles(list){
  }
  filter();$('pathQuery').focus()
 }
+// The backend keeps the saved plan in sync. Update any unsaved text fields too,
+// but only after the removal is confirmed for this exact plan.
+function syncUnstaged(prev,next){
+ if(!prev?.operations?.length||prev.state!=='approve'||next?.state!=='approve'||prev.id!==next.id||prev.round!==next.round)return
+ for(const {from,to} of prev.operations){
+  if(!to||next.operations?.some(op=>op.from===from))continue
+  for(const el of document.querySelectorAll('.taskEdit .paths')){
+   el.value=el.value.split('\n').map(n=>n.trim()===to?from:n).join('\n')
+  }
+ }
+}
 function taskAction(a,v){
+ if(a==='taskUnstage'){
+  const s=S.run,op=s.operations?.[Number(v)]
+  if(op&&s.state==='approve')send('unstage',{id:s.id,round:s.round,from:op.from,to:op.to})
+  return
+ }
  if(a==='taskPick'){$('paths'+fileSelection.i).value=[...fileSelection.set].join('\n');return closeModal()}
  const p=readPlan(),items=p.tasks
  let i=Number(v)

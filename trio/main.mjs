@@ -49,7 +49,16 @@ function memoryView(p,full=false){
 }
 const send=obj=>process.stdout.write(JSON.stringify(obj)+'\n')
 const filename=id=>path.join(dir,id+'.json')
-const summary=s=>({root:s.project?.root,mode:s.mode,id:s.id,time:s.time,name:s.site?new URL(s.site.url).hostname:s.project.name,prompt:s.prompt.slice(0,70),state:s.state,search:s.prompt.toLocaleLowerCase(),quota:Object.values(s.issues||{}).some(x=>x.quota)})
+// Index both forms so Turkish I/İ and English words like API work in either UI.
+function searchForms(value){
+ const text=value.normalize('NFC')
+ return [text.toLocaleLowerCase('tr-TR'),text.toLowerCase()]
+}
+function summary(s){
+ const name=s.site?new URL(s.site.url).hostname:s.project.name
+ return {root:s.project?.root,mode:s.mode,id:s.id,time:s.time,name,prompt:s.prompt.slice(0,70),state:s.state,
+  search:searchForms(name+'\n'+s.prompt),quota:Object.values(s.issues||{}).some(x=>x.quota)}
+}
 for(const file of fs.readdirSync(dir)){
  if(/^[0-9a-f-]{36}\.json$/.test(file)){
   try{const s=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));if(s.id+'.json'===file){
@@ -87,7 +96,7 @@ function render(){
  const s=engine?.s
  send({kind:'state',lang,accounts,hybrid:hybrid.status(activeProject()?.root||'',s?.id),checked,syncing,login:auth?.id||null,locked,
   memory:memoryView(activeProject()),recent:[...catalog.values()].sort((a,b)=>b.time-a.time).slice(0,80).map(({root,search,...info})=>info),project:describe(picked)||null,
-  run:s?{...s,conflicts:Object.keys(s.conflicts||{}),unavailable:Object.keys(s.conflicts||{}).filter(n=>s.conflicts[n].unavailable),sharedFailure:undefined,previousReview:undefined,project:describe(s.project),base:undefined,draft:undefined,patches:undefined,patchNames:Object.fromEntries(Object.entries(s.patches||{}).map(([k,patches])=>[k,patches.map(p=>p.name)])),trees:undefined,reads:undefined,notes:undefined,
+  run:s?{...s,conflicts:Object.keys(s.conflicts||{}),unavailable:Object.keys(s.conflicts||{}).filter(n=>s.conflicts[n].unavailable),sharedFailure:undefined,previousReview:undefined,project:describe(s.project),base:undefined,draft:undefined,beforeDelete:undefined,patches:undefined,patchNames:Object.fromEntries(Object.entries(s.patches||{}).map(([k,patches])=>[k,patches.map(p=>p.name)])),trees:undefined,reads:undefined,notes:undefined,
    changes:changed(s).map(n=>({name:n,added:s.base[n]===null,deleted:s.draft[n]===null}))}:null})
 }
 async function refresh(){
@@ -190,8 +199,8 @@ async function handle({action:a,value:v}){
  }
  if(a==='history'){
   idle()
-  const query=String(v?.query||'').trim().toLocaleLowerCase().slice(0,200)
-  const rows=[...catalog.values()].filter(x=>!query||x.search.includes(query)||x.name.toLocaleLowerCase().includes(query)).sort((a,b)=>b.time-a.time)
+  const query=searchForms(String(v?.query||'').trim().slice(0,200))
+  const rows=[...catalog.values()].filter(x=>x.search.some((form,i)=>form.includes(query[i]))).sort((a,b)=>b.time-a.time)
   const offset=Math.min(Math.max(0,Math.trunc(Number(v?.offset)||0)),Math.max(0,Math.floor((rows.length-1)/50)*50))
   send({kind:'history',query:v?.query||'',offset,total:rows.length,rows:rows.slice(offset,offset+50).map(({root,search,...info})=>info)});return
  }
@@ -254,7 +263,7 @@ async function handle({action:a,value:v}){
  }
  if(a==='diff'){send({kind:'diff',name:v,patch:diff(engine.s,v)});return}
  const saveOnly=a==='answer'&&engine.s.state==='ask'&&(engine.s.error||engine.s.asks.length>1)
- if(!engine.s.demo&&!saveOnly&&!['pause','cancel','apply','undo'].includes(a)){
+ if(!engine.s.demo&&!saveOnly&&!['pause','cancel','apply','undo','unstage'].includes(a)){
   const s=engine.s
   allowed((a==='continue'||a==='accept')&&v?.leader||s.phase==='review'&&a!=='replan'&&s.reviewer||s.leader)
   if(a==='accept')allowed(v.reviewer||independent(s,v,v.leader||s.leader))

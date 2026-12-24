@@ -5,6 +5,7 @@ const notices={
  "Yanıtlar karşılaştırılıyor…":"Comparing answers…",
  "Geçersiz model veya efor.":"Unavailable model or effort setting. Choose a subscription default.",
  "Geçersiz dosya işlemi.":"Invalid file operation. Use a source in scope and edit the destination path only.",
+ "Dosya işlemi kaldırıldı • ":"File action removed • ",
  "Hedef dosya mevcut veya geçersiz.":"Destination exists or is not allowed.",
  "Çakışmaları önce çöz.":"Assign each conflicted file to a task or keep its current disk version.",
  "Düzenleme eşleşmedi. Bir kez düzeltiliyor • ":"Edit mismatch. Trying one repair • ",

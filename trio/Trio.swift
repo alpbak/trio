@@ -11,7 +11,7 @@ final class Trio: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
     var running = false
     var english = (try? String(contentsOfFile:NSHomeDirectory()+"/Library/Application Support/Trio/Language",encoding:.utf8)) == "en"
     var wake: NSObjectProtocol?
-    var lastAttention = ""
+    var alerts = RunAlerts()
     let errors=Pipe()
     let diagnostics=DispatchQueue(label:"trio.errors")
     var logURL: URL { URL(fileURLWithPath:NSHomeDirectory()).appendingPathComponent("Library/Application Support/Trio/Diagnostics.log") }
@@ -56,12 +56,8 @@ final class Trio: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         if working && wake == nil {
             wake=ProcessInfo.processInfo.beginActivity(options:[.idleSystemSleepDisabled], reason:"Trio is processing a request")
         }else if !working,let token=wake {ProcessInfo.processInfo.endActivity(token);wake=nil}
-        let text = pending != nil ? (english ? "API approval expires in five minutes." : "API onayı beş dakika içinde sona erer.") :
-            state=="approve" ? (english ? "Your plan is ready for approval." : "Plan onayını bekliyor.") :
-            state=="ask" ? (english ? "A decision is waiting." : "Bir karar bekliyor.") : ""
-        let key=text.isEmpty ? "" : (run?["id"] as? String ?? "")+text+(pending?["token"] as? String ?? "")
-        guard lastAttention != key else{return}
-        lastAttention=key
+        guard let notice=alerts.update(id:run?["id"] as? String,state:state,approvalToken:pending?["token"] as? String) else{return}
+        let text=notice.message(english:english)
         NSApp.dockTile.badgeLabel=text.isEmpty ? nil : "!"
         if alertsOn {
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers:["trio.wait"])
@@ -79,7 +75,7 @@ final class Trio: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         let menu=NSMenu(), application=NSMenuItem(), edit=NSMenuItem()
         menu.addItem(application); menu.addItem(edit)
         let main=NSMenu(), editing=NSMenu(title:english ? "Edit" : "Düzen")
-        let alerts=main.addItem(withTitle:english ? "Approval notifications" : "Onay bildirimleri",action:#selector(toggleAlerts),keyEquivalent:"")
+        let alerts=main.addItem(withTitle:english ? "Run notifications" : "Çalışma bildirimleri",action:#selector(toggleAlerts),keyEquivalent:"")
         alerts.target=self;alerts.state=alertsOn ? .on : .off
         main.addItem(withTitle:english ? "Open diagnostics log" : "Tanılama kaydını aç",action:#selector(openLog),keyEquivalent:"").target=self
         main.addItem(.separator())
@@ -151,9 +147,9 @@ final class Trio: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
                         DispatchQueue.main.async {
                             if msg["kind"] as? String=="state" {
                                 self.running=(msg["run"] as? [String:Any])?["state"] as? String=="running"
-                                self.attention(msg)
                                 let newLanguage = msg["lang"] as? String == "en"
                                 if self.english != newLanguage { self.english=newLanguage; self.updateMenu() }
+                                self.attention(msg)
                             }
                             self.view.callAsyncJavaScript("window.receive(message)",arguments:["message":msg],in:nil,in:.page,completionHandler:nil)
                         }
@@ -246,7 +242,12 @@ final class Trio: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNav
         closing=true;try? inbox.fileHandleForWriting.close()
     }
 }
-let app=NSApplication.shared, delegate=Trio()
-app.setActivationPolicy(.regular)
-app.delegate=delegate
-app.run()
+@main
+struct TrioApp {
+    static func main(){
+        let app=NSApplication.shared, delegate=Trio()
+        app.setActivationPolicy(.regular)
+        app.delegate=delegate
+        withExtendedLifetime(delegate){app.run()}
+    }
+}

@@ -3,7 +3,7 @@ import {count,fail,reporter,preferences} from './activity.mjs'
 import {memoryGuide} from './memory.mjs'
 import {checks,verify} from './verify.mjs'
 import {randomUUID} from 'node:crypto'
-import {demand,sensible,current,edit,changed,install,lower,safe,diff,refreshDraft,conflictPatch,stageFiles} from './files.mjs'
+import {demand,sensible,current,edit,changed,install,lower,safe,diff,refreshDraft,conflictPatch,stageFiles,unstageFile} from './files.mjs'
 import {names,generate} from './providers.mjs'
 
 const clean=(v,n=4000)=>{
@@ -168,6 +168,10 @@ export class Pipeline{
   const s=this.s
   if(action==='cancel')return this.stop()
   if(action==='pause')return this.pause()
+  if(action==='unstage'){
+   unstageFile(s,value)
+   return this.mark('trio','Dosya işlemi kaldırıldı • '+value.from)
+  }
   if(action==='undo'||action==='apply'){
    const undo=action==='undo'
    demand(s.state===(undo?'applied':'ready')&&value===s.id,'Önce inceleme tamamlanmalı.')

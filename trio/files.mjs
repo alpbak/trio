@@ -10,9 +10,20 @@ const ignored=/^(?:\..*|node_modules|vendor|dist|build|target|coverage|DerivedDa
 const secret=/(?:^|[._-])(?:auth\.json|oauth\.json|keys?\.json|keystore|google-services|googleservice-info|service.?account|id_rsa|id_ed25519|private.?key|api.?keys?|secrets?|credentials?|wp-config|kubeconfig)(?:[._-]|$)/i
 const sensitiveName=n=>secret.test(n)||/(?:^|[._-])(?:tokens?|passwords?|passwds?|bearer|access[-_]?token|refresh[-_]?token)(?:[._-]|$)/i.test(n)&&!/\.(?:[cm]?[jt]sx?|css|less|scss|vue|astro|svelte|swift|m|mm|h|py|rb|php|cs|go|rs|kt|java|dart|html?|jsx|tsx)$/i.test(n)
 const source=/^(?:Makefile|Dockerfile|Gemfile|Procfile|CMakeLists\.txt|LICENSE|README|Rakefile|.*\.(?:txt|mdx?|rst|js|cjs|mjs|jsx|ts|tsx|mts|cts|html?|css|scss|less|vue|svelte|astro|elm|rs|go|pyi?|java|kt|kts|swift|h|hpp|m|mm|metal|c|cc|cpp|cs|fs|zig|rb|php|dart|scala|lua|sh|zsh|bash|gradle|properties|gql|graphql|prisma|proto|ex|exs|json|jsonc|xml|ya?ml|toml|ini|sql|twig|liquid|erb|tf|mod|plist|strings|xcscheme|pbxproj|xcconfig|entitlements|storyboard|xib|shader|asmdef|asmref|cginc|hlsl|compute))$/i
-const assignedSecret=/(?:^|[\s"'<>])(?:[\w.-]+[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)["']?\s*(?:[=:]\s*["']|<\/key>\s*<string>)(?!\$\(|\$\{)[^<"'\s]{8,}(?=["'<\s]|$)|\bBearer\s+[a-z0-9._-]{16,}/im
-const plainSetting=/^\s*(?:export\s+)?(?:[\w.-]+[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)\s*[:=]\s*(?!\$\(|\$\{|process\.env\.|import\.meta\.env\.|[a-z_]\w*(?:\.[a-z_]\w*)+\s*[;,])[A-Za-z0-9_+/=.:!@%-]{8,}(?=[\s;,]|$)/im
-export const sensible=s=>assignedSecret.test(s)||plainSetting.test(s)||/(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY|\b(?:sk-(?:proj-|ant-)?|gh[pousr]_|github_pat_|xai-|AKIA|AIza)[a-zA-Z0-9_-]{15,}|\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s@]+:[^\s@]+@|\b(?:api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|secret)\b["']?\s*[:=]\s*["'][^"'\s]{8,}["'])/i.test(s)
+const assignedSecret=/(?:^|[^\w])(?:[\w.-]{1,96}[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)["']?\s*(?:[=:]\s*["']|<\/key>\s*<string>)(?!\$\(|\$\{)[^<"'\s]{8,}(?=["'<\s]|$)|\bBearer\s+[a-z0-9._-]{16,}/im
+const plainSetting=/^\s*(?:export\s+|-\s+)?(?:[\w.-]+[_-])?(?:api[_-]?key|(?:access|refresh|auth)[_-]?token|token|password|(?:client[_-]?)?secret|private[_-]?key|authorization)\s*[:=]\s*(?!\$\(|\$\{|process\.env\.|import\.meta\.env\.|[a-z_]\w*(?:\.[a-z_]\w*)+\s*[;,])[A-Za-z0-9_+/=.:!@%-]{8,}(?=[\s;,]|$)/im
+const credentialPattern=/(?:-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY|\b(?:sk-(?:proj-|ant-)?|gh[pousr]_|github_pat_|xai-|AKIA|AIza)[a-zA-Z0-9_-]{15,}|\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s@]+:[^\s@]+@)/i
+const configFile=/(?:^|\/)\.env(?:\.|$)|\.(?:env|ini|cfg|conf|ya?ml|properties|toml|xcconfig|jsonc?|plist|entitlements|pbxproj)$/i
+// An expression can select between two environment variable names (e.g. Swift's ternary).
+const keyChoice=/"[A-Z][A-Z0-9_]*_API_KEY"\s*:\s*"[A-Z][A-Z0-9_]*_API_KEY"/g
+export function sensible(text,file){
+ if(credentialPattern.test(text))return true
+ const config=configFile.test(file||'')
+ if(assignedSecret.test(config?text:text.replace(keyChoice,'')))return true
+ if(config)return plainSetting.test(text)
+ // Keep protecting pasted environment settings in prompts and diagnostic logs.
+ return file==null&&text.split('\n').some(line=>/^\s*(?:export\s+)?[\w.-]+\s*=\s*[^,;]+$/.test(line)&&plainSetting.test(line))
+}
 export function safe(name){
  if(typeof name!=='string'||!name||name.length>490||/[\\:\u0000-\u001f\u007f]/.test(name)||name!==name.trim())return false
  let bits=name.split('/')
@@ -63,13 +74,13 @@ function locate(root,name,create=false,dirs=[]){
  if(stat(target))demand(stat(target).isFile()&&stat(target).nlink===1,'Bağlantılı dosya atlandı • '+name)
  return target
 }
-function readLocal(f){
+function readLocal(f,original=f){
  if(!stat(f))return null
  demand(stat(f).size<=180000,'Dosya 180 KB sınırını aşıyor • '+path.basename(f))
  const fd=fs.openSync(f,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW)
  let buf;try{buf=fs.readFileSync(fd)}finally{fs.closeSync(fd)}
  const t=buf.toString('utf8')
- demand(!t.includes('\0')&&Buffer.from(t).equals(buf)&&!sensible(t),'İkili veri veya olası anahtar içeren dosya atlandı • '+path.basename(f))
+ demand(!t.includes('\0')&&Buffer.from(t).equals(buf)&&!sensible(t,original),'İkili veri veya olası anahtar içeren dosya atlandı • '+path.basename(f))
  return t
 }
 export function snapshot(s,name){
@@ -101,7 +112,7 @@ export function edit(s,items,seen,owned){
    }
    next[n]=orig.slice(0,at)+norm(after)+orig.slice(at+from.length)
   }
-  demand(!sensible(next[n])&&Buffer.byteLength(next[n])<=180000&&next[n].trim(),'İçerik boş, hassas veya çok büyük • '+n)
+  demand(!sensible(next[n],n)&&Buffer.byteLength(next[n])<=180000&&next[n].trim(),'İçerik boş, hassas veya çok büyük • '+n)
  }
  return next
 }
@@ -125,7 +136,7 @@ export function install(s,undo=false){
    touched.push(j)
    if(from!==null){
     fs.renameSync(file,prefix);j.bak=prefix
-    demand(stat(prefix)?.isFile()&&readLocal(prefix)===from,'Çakışma • '+n)
+    demand(stat(prefix)?.isFile()&&readLocal(prefix,n)===from,'Çakışma • '+n)
    }
    if(to!==null){
     j.tmp=prefix+'.new'
@@ -162,7 +173,7 @@ export function diff(s,n){
 // User-authorized operations are staged with the draft. Agents can only edit text.
 export function stageFiles(s,operations=[]){
  demand(Array.isArray(operations)&&operations.length<=20,'Geçersiz dosya işlemi.')
- const copy={...s,base:{...s.base},draft:{...s.draft},fileModes:{...s.fileModes},operations:[...(s.operations||[])]}
+ const copy={...s,base:{...s.base},draft:{...s.draft},fileModes:{...s.fileModes},operations:[...(s.operations||[])],beforeDelete:{...s.beforeDelete}}
  const occupied=new Set(copy.operations.flatMap(o=>[o.from,o.to].filter(Boolean)).map(lower))
  for(const op of operations){
   const {from,to}=op
@@ -172,25 +183,46 @@ export function stageFiles(s,operations=[]){
   occupied.add(lower(from))
   copy.fileModes[from]=stat(f).mode&0o777
   if(to!==null){
-   demand(safe(to)&&!occupied.has(lower(to))&&!Object.keys(copy.draft).some(k=>lower(k)===lower(to))&&
+   demand(safe(to)&&!sensible(text,to)&&!occupied.has(lower(to))&&!Object.keys(copy.draft).some(k=>lower(k)===lower(to))&&
     !s.project.files.some(k=>lower(k)===lower(to))&&!stat(locate(s.project.root,to))&&current(copy,to)===null,'Hedef dosya mevcut veya geçersiz.')
    occupied.add(lower(to))
    copy.fileModes[to]=copy.fileModes[from]
    copy.draft[to]=text
-  }
+  }else if(text!==copy.base[from])copy.beforeDelete[from]=text
   copy.draft[from]=null
   copy.operations.push({from,to})
  }
- return {base:copy.base,draft:copy.draft,fileModes:copy.fileModes,operations:copy.operations}
+ return {base:copy.base,draft:copy.draft,fileModes:copy.fileModes,operations:copy.operations,beforeDelete:copy.beforeDelete}
 }
 
-function reconcile(base,draft,live){
+// Only a user action on the current approval screen can retract a saved operation.
+export function unstageFile(s,request){
+ const invalid='Geçersiz dosya işlemi.'
+ demand(s.state==='approve'&&!s.demo&&s.id===request?.id&&s.round===request.round,invalid)
+ const i=s.operations?.findIndex(op=>op.from===request.from&&op.to===request.to)
+ demand(i>=0,invalid)
+ const {from,to}=s.operations[i]
+ demand(s.draft[from]===null&&typeof s.base[from]==='string',invalid)
+ const restored=to===null?s.beforeDelete?.[from]??s.base[from]:s.draft[to]
+ demand(typeof restored==='string'&&!sensible(restored,from),invalid)
+ if(to!==null){
+  // Preserve edits to the renamed file without recreating the destination on approval.
+  for(const task of s.plan.tasks)task.files=[...new Set(task.files.map(n=>n===to?from:n))]
+  delete s.draft[to];delete s.base[to];delete s.fileModes?.[to]
+ }
+ if(restored===s.base[from])delete s.draft[from]
+ else s.draft[from]=restored
+ delete s.fileModes?.[from];delete s.beforeDelete?.[from]
+ s.operations.splice(i,1)
+}
+
+function reconcile(base,draft,live,n){
  if(![base,draft,live].every(x=>typeof x==='string'))return null
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'trio-merge-'))
  try{
   for(const [name,text] of Object.entries({base,draft,live}))fs.writeFileSync(path.join(dir,name),text,{mode:0o600})
   const output=execFileSync('/usr/bin/git',['merge-file','-p','live','base','draft'],{cwd:dir,encoding:'utf8',stdio:'pipe',timeout:5000,maxBuffer:600000,env:{PATH:'/usr/bin:/bin',GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:'/dev/null'}})
-  return output.trim()&&Buffer.byteLength(output)<=180000&&!sensible(output)?output:null
+  return output.trim()&&Buffer.byteLength(output)<=180000&&!sensible(output,n)?output:null
  }catch{return null}finally{fs.rmSync(dir,{recursive:true,force:true})}
 }
 // Rebuild snapshots from disk without expanding the user's approved file list.
@@ -219,7 +251,7 @@ export function refreshDraft(s){
   if(live===draft)continue
   if(live===before)fresh.draft[n]=draft
   else{
-   const merged=reconcile(before,draft,live)
+   const merged=reconcile(before,draft,live,n)
    if(merged!==null)fresh.draft[n]=merged
    else fresh.conflicts[n]={before,proposed:draft}
   }
@@ -231,8 +263,10 @@ export function refreshDraft(s){
  }
  const operations=ops.filter(({from,to})=>{
   if(!refreshed.includes(from)&&!refreshed.includes(to))return true
+  delete s.beforeDelete?.[from];delete s.fileModes?.[from]
   delete fresh.draft[from]
   if(to){
+   delete s.fileModes?.[to]
    if(s.draft[to]!==s.base[from])fresh.conflicts[to]={before:s.base[from],proposed:s.draft[to],unavailable:unavailable.has(to)}
    delete fresh.draft[to]
   }
