@@ -108,9 +108,9 @@ export function modelFrom(text){
  return ids.sort((a,b)=>b.localeCompare(a,'en',{numeric:true}))[0]
 }
 export function parseReply(text){
- const t=text.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')
- let answer;try{answer=JSON.parse(t)}catch{throw Error('Yanıt JSON biçiminde değil. Talimat ekleyip yeniden dene.')}
- demand(answer&&typeof answer.type==='string','Eksik ajan yanıtı.')
+ const t=(typeof text==='string'?text:'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'')
+ let answer;try{answer=JSON.parse(t)}catch{throw Object.assign(Error('Yanıt JSON biçiminde değil. Talimat ekleyip yeniden dene.'),{code:'REPLY_JSON'})}
+ if(!answer||typeof answer.type!=='string'||!answer.type.trim())throw Object.assign(Error('Eksik ajan yanıtı.'),{code:'REPLY_JSON'})
  return answer
 }
 export function visionOptions(id,prompt,model,images=[]){
@@ -171,17 +171,20 @@ export async function generate(id,prompt,signal,images=[],progress=()=>{},settin
  options.args.splice(id==='codex'?1:0,0,...extra)
  const res=await cli(id,options.args,{signal,input:options.input,images:options.images,ms:480000,progress})
  progress('validating')
- let out=res.out, failed=res.code!==0
+ return providerReply(id,res,progress)
+}
+export function providerReply(id,res,progress=()=>{}){
+ let out=res.out,failed=res.code!==0,malformed=false
  try{
   const parsed=cliOutput(id,out,progress)
   failed ||= parsed.failed
   out=parsed.result
- }catch{failed=true}
- if((failed||!out||!/^\s*(?:```(?:json)?\s*)?\{/.test(out))&&isLimit(String(out)+' '+res.err)){
+ }catch{malformed=true}
+ if((failed||malformed||!out||!/^\s*(?:```(?:json)?\s*)?\{/.test(out))&&isLimit(String(out)+' '+res.err)){
   throw Object.assign(Error(names[id]+' • Limit veya abonelik sorunu. Otomatik tekrar yapılmayacak.'),{code:'QUOTA'})
  }
- if(failed||!out){
-  if(/authenticat|not logged|login required|sign in/i.test(out+' '+res.err))throw Error(names[id]+' oturumu yenilenmeli.')
+ if((failed||malformed||!out||!String(out).trim().startsWith('{'))&&/authenticat|not logged|login required|sign in|unauthorized|invalid api key/i.test(out+' '+res.err))throw Error(names[id]+' oturumu yenilenmeli.')
+ if(failed||malformed&&/^(?:error:|unknown (?:option|flag)|invalid value|unexpected argument)/im.test(out+'\n'+res.err)){
   let hint=(res.err+'\n'+out).split('\n').find(l=>/^(?:error:|unknown (?:option|flag)|invalid value|unexpected argument)/i.test(l.trim()))||''
   if(/token|key|http|auth|@/i.test(hint))hint=''
   throw Error(names[id]+' yanıt vermedi. '+hint.slice(0,160)+' Oturum ve araç sürümünü kontrol et.')

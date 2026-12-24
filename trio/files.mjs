@@ -175,7 +175,8 @@ export function edit(s,items,seen,owned){
    }
    next[n]=orig.slice(0,at)+norm(after)+orig.slice(at+from.length)
   }
-  demand(!sensible(next[n],n)&&Buffer.byteLength(next[n])<=180000&&next[n].trim(),'İçerik boş, hassas veya çok büyük • '+n)
+  if(sensible(next[n],n))throw Object.assign(Error('İçerik boş, hassas veya çok büyük • '+n),{code:'REPLY_FILTER'})
+  demand(Buffer.byteLength(next[n])<=180000&&next[n].trim(),'İçerik boş, hassas veya çok büyük • '+n)
  }
  return next
 }

@@ -151,3 +151,6 @@ html[lang=en] .hero h1{font-size:clamp(34px,3.7vw,50px)}
 }
 
 @media(prefers-color-scheme:dark){.memoryIntro p,.memoryRow .kind,.memoryRow.pinned .kind,.modes button{color:var(--muted)}.memoryRow .kind{background:var(--paper)}.webUrl input[type=url]{color:var(--ink)}}
+.answerLabel{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;color:var(--pine);background:var(--pale)}
+.mergeRow,.localVerdict{margin:16px 0;padding:14px 0;border-block:1px solid var(--line);flex-wrap:wrap;gap:10px}
+.localVerdict{color:var(--pine);justify-items:start}

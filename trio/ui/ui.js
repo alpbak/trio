@@ -108,10 +108,10 @@ function chatScreen(s){
  const latest=[...s.messages].reverse().find(m=>m.who!=='you')
  $('run').innerHTML=`<div class="between chatHeader"><div class="inline"><span class="eyebrow">${L("Sohbet","Chat")}</span><span class="pill">${icon('lock')} ${L("Salt okunur","Read-only")}</span></div>
  <div class="inline"><small>${s.calls} / ${s.limit} ${L("istek","requests")}</small>${!waiting&&latest?btn('toPlan',L("Plana aktar","Turn into plan"),'outline sm','branch'):''}</div></div>
- <div class="conversation">${list}${s.allAgents?panelReplies(Object.values(s.panelAnswers||{}),'live'):''}${usageLine(s)}
- ${waiting?`<div class="between waitLine"><span class="inline"><span class="loading"></span>${name[s.leader]} · ${esc(localMessage(s.statusText))}</span>${btn('pause',L("Durdur","Stop"),'outline','stop')}</div>`:''}
+ <div class="conversation">${list}${s.allAgents&&retry?panelReplies(Object.values(s.panelAnswers||{}),'live'):''}${usageLine(s)}
+ ${waiting?`<div class="between waitLine"><span class="inline"><span class="loading"></span>${name[s.opinionPending||s.leader]} · ${esc(localMessage(s.statusText))}</span>${btn('pause',L("Durdur","Stop"),'outline','stop')}</div>`:''}
  ${retry?resumeBox(s):''}
- ${didAnswer&&s.calls>=s.limit?btn('extend',L('6 istek ekle','Add 6 requests'),'outline sm','add'):''}</div>
+ ${didAnswer&&needsExtension(s)?btn('extend',L('6 istek ekle','Add 6 requests'),'outline sm','add'):''}</div>
  ${!waiting?`<div class="composer chatInput"><textarea id="follow" rows="2" maxlength="12000" aria-label="${L("Takip sorusu","Follow-up")}" placeholder="${didAnswer?L("Bir takip sorusu yaz…","Ask a follow-up…"):L("Başka bir soru yaz…","Ask another question…")}">${esc(chatDrafts.get(s.id)||'')}</textarea>
  <div class="between"><span class="inline sub">${avatar(s.leader,true)} ${s.allAgents?L('Üçüne sor','Ask all three'):name[s.leader]} · ${s.webStart!=null?(s.webCompare?L("Proje karşılaştırması","Project comparison"):L("Web incelemesi","Website review")):s.project.root?L("Proje sohbeti","Project chat"):L("Genel sohbet","General chat")}</span>${btn('followup',L("Gönder ","Send ")+icon('up'),'primary')}</div></div>`:''}`
  if(newMessage){
@@ -123,7 +123,7 @@ function chatScreen(s){
 function planDraft(s){
  const last=s.messages.findLastIndex(m=>m.who!=='you')
  if(last<1)return
- const excerpt=s.messages.slice(Math.max(s.webStart!=null&&s.webStart<last?s.webStart:0,last-5),last+1).map(m=>(m.who==='you'?L("Ben","Me"):name[s.leader])+' • '+m.text.slice(0,2600)).join('\n\n')
+ const excerpt=s.messages.slice(Math.max(s.webStart!=null&&s.webStart<last?s.webStart:0,last-5),last+1).map(m=>(m.who==='you'?L("Ben","Me"):name[m.who])+' • '+m.text.slice(0,2600)+(m.secondOpinion?'\n'+name[m.secondOpinion.who]+' • '+m.secondOpinion.text.slice(0,1800):'')).join('\n\n')
  show('toPlan',L("Sohbetten plan hazırla","Turn chat into a plan"),`<div class="stack"><p>${L("Yeni bir plan taslağı açılacak. Paylaşmak istediğin metni düzenle. Planı başlatana kadar hiçbir ajana gönderilmez.","Edit the excerpt before creating a draft. No data is sent until you start the plan.")}</p>
  <label><span class="label">${L("Geliştirme hedefi","Project goal")}</span><textarea rows="2" id="planGoal" maxlength="1800" placeholder="${L("Neyi değiştirmek istiyorsun?","What would you like to change?")}"></textarea></label>
  <label><span class="label">${L("Sohbetten seçilen son mesajlar","Recent messages")}</span><textarea rows="7" id="excerpt" maxlength="9900">${esc(excerpt.slice(-9900))}</textarea></label></div>
@@ -143,14 +143,14 @@ function help(){
  show('help',L("Trio nasıl çalışır?","How Trio works"),`<div class="stack">
  <h3>${L("Proje hafızası","Project memory")}</h3><p>${L("Sol menüden proje notlarına ulaş. Her klasörün hafızası ayrıdır. Kullanım açıkken her ajan sabit ve ilgili notları görür. Otomatik kayıt proje sohbetlerini, karşılaştırmaları, kararlarını ve çalışmanın son durumunu saklar. İlk açılışta projeye bağlı eski çalışmalardan da notlar çıkarılır. Bunlar kısa özetlerdir ve hatalı olabilir.","Each folder has its own memory. Active agents receive pinned and relevant notes. Auto-save summarizes project chats, comparisons, decisions and status. It also imports eligible older sessions once. Review summaries for accuracy.")}</p>
  <p>${L("Not ekleyebilir, düzenleyebilir, sabitleyebilir ve silebilirsin. Otomatik kaydı kapatarak yalnız kendi eklediğin yeni notları saklayabilirsin. Hafızayı kullan seçeneği kapalıyken notlar ajanlara iletilmez. Bir notu silmek eski sohbeti veya gönderilmiş bir isteği silmez. Yeni çalışma açtığında son proje seçili kalır. Klasörü çarpıyla ayırabilirsin.","Add, edit, pin or delete notes. Turn off auto-save to add notes manually. Turn off memory to exclude notes from requests. Removing a note does not delete chat history or recall previous requests. Detach a folder using the cross next to scope.")}</p>
- <h3>${L("Soru sor","Ask")}</h3><p>${L("Bir ajan seç veya Üçüne sor seçeneğiyle üç bağımsız yanıt al. Seçtiğin ajan yanıtları karşılaştırır. Bu seçenek her soru için normalde dört abonelik isteği kullanır. Klasör eklersen ilgili içerikler yanıt veren ajanlarla paylaşılır. Plana aktar ile düzenlenebilir bir hedef hazırlayabilirsin.","Choose one agent or use Ask all three for independent replies. Your selected agent compares the answers. This normally uses four subscription requests for each question. Attach a folder to share relevant files with the responding agents. Turn the chat into an editable plan when ready.")}</p>
+ <h3>${L("Soru sor","Ask")}</h3><p>${L("Bir ajan seç veya Üçüne sor seçeneğiyle üç bağımsız yanıt al. Seçtiğin ajan isimleri görmeden yanıtları karşılaştırır. İstersen başka bir ajandan ikinci görüş alabilirsin. Bu seçenek her soru için normalde dört abonelik isteği kullanır. Klasör eklersen ilgili içerikler yanıt veren ajanlarla paylaşılır. Plana aktar ile düzenlenebilir bir hedef hazırlayabilirsin.","Choose one agent or use Ask all three for independent replies. Answers are shuffled and labeled A, B and C for comparison. Ask a different agent for an optional second opinion. This normally uses four subscription requests for each question. Attach a folder to share relevant files with the responding agents. Turn the chat into an editable plan when ready.")}</p>
  <h3>${L("Web incele","Review website")}</h3><p>${L("Bir adres yaz veya Soru sor alanına bağlantıyı yapıştır. Onay verdiğinde Chrome, herkese açık tek sayfayı geçici bir oturumda açar. İlk masaüstü ve mobil görüntülerini büyütebilirsin. Claude ve Codex görüntüleri, metni ve düzen ölçümlerini alır. Grok metin ve ölçümleri alır. Ekran görüntüleri ve özetler yerel geçmişe kaydedilir. Takip soruları son görünümü kullanır. Sayfayı tekrar açmak için Yeniden incele seçeneğine tıkla.","Paste a link in Ask or enter a website address. After confirmation, Chrome opens a public page in a temporary session. Claude and Codex receive both first-view screenshots, text and layout metrics. Grok receives text and metrics. Follow-ups use the last capture until refreshed.")}</p><p>${L("Projemle karşılaştır seçeneği ilgili kaynakları seçtiğin ajanlarla paylaşır. Yerel uygulama çalıştırılmaz. Chrome projene erişmez. Bazı kaynaklar ve oturum gerektiren sayfalar yüklenmeyebilir.","Comparing with a project shares relevant files with your chosen agents. The local app is not launched. Some resources or sites requiring login may be unavailable.")}</p>
  <h3>${L("01 &nbsp; Bir proje seç","01 &nbsp; Choose a project")}</h3><p>${L("Git projelerinde varsayılan olarak takip edilen metin dosyaları listelenir. İstersen takip edilmeyen dosyaları da ekleyebilirsin. Diğer klasörlerde desteklenen kaynak dosyaları taranır.","Git projects include tracked text files by default. You can choose to include untracked files. Other folders use supported source files.")}</p>
  <h3>${L("02 &nbsp; Planı yönet","02 &nbsp; Manage tasks")}</h3><p>${L("Koordinatör 1–12 görev önerebilir ve kendisi de görev alabilir. Görev ekle, sil, sırala ve dosyalarını seç. Tek başına çalışan görevler sırayı korur. Temiz bir Git deposunda geçici çalışma ağaçlarını seçebilirsin.","Set a count or let the leader propose 1–12 tasks. The leader can work too. Add, reorder or remove tasks and edit allowed paths. Solo tasks wait for all earlier tasks and block later tasks. A clean Git root allows temporary isolated checkouts.")}</p>
  <h3>${L("03 &nbsp; Müdahale et","03 &nbsp; Take control")}</h3><p>${L("Duraklatmak yerel işlemleri keser. Gönderilmiş bir isteğin kotası geri alınamayabilir. Devam ederken yarım kalan adımlar yeniden çağrılır. Planı yenilediğinde mevcut taslak da paylaşılır.","Pause to stop active requests. Resume with a note or switch agents after checking the sharing scope. Completed tasks are kept. Sent requests may still use quota. Replanning includes the current draft.")}</p>
- <h3>${L("04 &nbsp; Değişiklikleri incele","04 &nbsp; Review changes")}</h3><p>${L("İnceleme için mümkünse düzenleme yapmayan bir ajan önerilir. Sözdizimi, Swift ve Xcode denetimleri veya Node.js ve Python testleri geçici kopyada çevrimdışı çalışır. Hata çıktısını yalnızca onay verirsen ekiple paylaşırız. Planı yenilediğinde önceki inceleme bulguları da iletilir. Yalnızca onayladığın taslak yerel dosyalara yazılır. Sonradan değişmeyen dosyaları geri alabilirsin. Git commit ve push yapılmaz.","Trio suggests a reviewer without editing assignments when possible. Optional syntax, Swift and Xcode checks or Node.js and Python tests run offline on a temporary copy. Replanning passes along review findings. Failed check output is shared only if you approve it. Review changes before applying. Undo stops on subsequent changes. No commits or pushes.")}</p>
+ <h3>${L("04 &nbsp; Değişiklikleri incele","04 &nbsp; Review changes")}</h3><p>${L("İnceleme için mümkünse düzenleme yapmayan bir ajan önerilir. Sözdizimi, Swift ve Xcode denetimleri veya Node.js ve Python testleri geçici kopyada çevrimdışı çalışır. Hata çıktısını yalnızca onay verirsen ekiple paylaşırız. Planı yenilediğinde önceki inceleme bulguları da iletilir. Birleştir ve yerelde denetle ile yeni model isteği göndermeden taslağı güncelleyebilirsin. Yalnızca onayladığın taslak yerel dosyalara yazılır. Sonradan değişmeyen dosyaları geri alabilirsin. Git commit ve push yapılmaz.","Trio suggests a reviewer without editing assignments when possible. Optional syntax, Swift and Xcode checks or Node.js and Python tests run offline on a temporary copy. Replanning passes along review findings. Failed check output is shared only if you approve it. Merge and recheck locally updates the draft without spending a request. Review changes before applying. Undo stops on subsequent changes. No commits or pushes.")}</p>
  <h3>${L("Veriler ve kota","Data and quota")}</h3><p>${L("Hedef, ilgili dosya adları, seçilen kaynak içerikleri, taslaklar ve yanıtlar göreve katılan sağlayıcılara iletilir. Anahtar filtresi her sırrı bulamaz. Geçmiş ve taslaklar Mac’inde Library/Application Support/Trio/Sessions altında tutulur. Silmek için geçmiş kaydının yanındaki çöp kutusunu kullan. Sağlayıcıların kendi saklama ayarları geçerlidir.","Assigned providers receive relevant files, goals and drafts. Sensitive data filters are imperfect. History lives in Library/Application Support/Trio/Sessions on this Mac. Use the trash icon to remove a session. Provider retention rules apply.")}</p>
- <p>${L("Ajan başına denemeler hesap bakiyesini göstermez. Sohbet 14 istekle başlar. Sınıra geldiğinde 6 istek ekleyebilirsin. Planı onayladığında her görev ve son inceleme için ek dosya okuma payı ayrılır. Düzenlenecek dosyalar görev başına toplam 180 KB ile sınırlıdır. Büyük işleri küçük parçalara böl.","Chats start with 14 requests. Add six more when you reach the limit. Approving a plan includes room for two extra file requests per task and review. Editable files can total up to 180 KB per task. Check remaining balances with each provider.")}</p></div>`)
+ <p>${L("Ajan başına denemeler hesap bakiyesini göstermez. Tek ajanla 14, Üçüne sor ile 24 istekle başlarsın. Sınıra geldiğinde 6 istek ekleyebilirsin. Planı onayladığında her görev ve son inceleme için ek dosya okuma payı ayrılır. Düzenlenecek dosyalar görev başına toplam 180 KB ile sınırlıdır. Büyük işleri küçük parçalara böl.","Single-agent chats start with 14 requests and Ask all three starts with 24. Add six more when you reach the limit. Approving a plan includes room for two extra file requests per task and review. Editable files can total up to 180 KB per task. Check remaining balances with each provider.")}</p></div>`)
 }
 function fileList(list){
  const p=S.run?.project||S.project
@@ -172,14 +172,17 @@ function question(s){
  <div class="row end actionbar">${btn('replan',L("Planı değiştir","Revise plan"),'ghost','replan')}${btn('answer',L("Yanıtla ve sürdür","Answer and continue"),'primary','arrow')}</div></div>`
 }
 function result(s){
- const rev=s.review
+ const rev=s.review||s.oldReview
  return `<div class="box review"><div class="between"><h2>${s.state==='ready'?L("Son inceleme","Final review"):s.state==='applied'&&s.demo?L("Prova tamamlandı","Demo complete"):stateLabels()[s.state]}</h2><span class="pill">${s.demo?L("Yerel prova","Local demo"):s.state==='ready'?L("Proje değişmedi","Project unchanged"):stateLabels()[s.state]}</span></div>
- ${rev?`<div class="between"><span class="sub">${L("İnceleyen","Reviewed by")} · ${name[s.reviewer||s.leader]}</span>${btn("copyReview",L("Kopyala","Copy"),"sm ghost")}</div><p class="wrap">${esc(rev.summary)}</p>${rev.issues.length?`<div class="alert"><b>${L("Dikkat gerektiren noktalar","Issues to review")}</b><ul>${rev.issues.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
+ ${s.localOnly?`<div class="stack localVerdict"><b>${L('Yalnızca yerel kontrol','Local recheck only')}</b><span class="sub">${L('Birleştirilen taslak için model isteği gönderilmedi.','No model requests were made for this merge.')}</span>
+ ${s.state==='ready'?btn('reviewOnly',L('Yapay zekâ incelemesi iste','Request AI review'),'outline sm','chat'):''}</div>`:''}
+ ${rev?`<div class="between"><span class="sub">${s.localOnly?L("Birleştirme öncesi inceleme","Review before merge"):L("İnceleyen","Reviewed by")} · ${name[rev.reviewer||s.reviewer||s.leader]}</span>${btn("copyReview",L("Kopyala","Copy"),"sm ghost")}</div><p class="wrap">${esc(rev.summary)}</p>${rev.issues.length?`<div class="alert"><b>${L("Dikkat gerektiren noktalar","Issues to review")}</b><ul>${rev.issues.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
  ${rev.checks.length?`<div class="sub"><b>${L("Ajanın önerdiği ek kontroller","Additional checks suggested by the agent")}</b><ul>${rev.checks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}`:''}
- ${s.validation?`<div class="box localChoice"><div class="between"><b>${esc(localMessage(s.validation.label))}</b><span class="pill ${s.validation.ok?'':'wait'}">${s.validation.ok?L("Geçti","Passed"):L("Başarısız","Failed")}</span></div><p class="sub">${s.validation.ran} ${L("kontrol komutu ·","checks ·")} ${s.validation.skipped} ${L("dosya atlandı · geçici kopya","files skipped · temporary copy")}</p>${s.validation.output?`<details><summary>${L("Yerel çıktı","Local output")}</summary><pre class="wrap">${esc(s.validation.output)}</pre></details>`:''}</div>`:''}
+ ${s.validation?`<div class="box localChoice"><div class="between"><b>${esc(localMessage(s.validation.label))}</b><span class="pill ${s.validation.ok?'':'wait'}">${s.validation.ok?L("Geçti","Passed"):L("Başarısız","Failed")}</span></div><p class="sub">${s.validation.ran} ${L("kontrol komutu ·",s.validation.ran===1?"check ·":"checks ·")} ${s.validation.skipped} ${L("dosya atlandı · geçici kopya","files skipped · temporary copy")}</p>${s.validation.output?`<details><summary>${L("Yerel çıktı","Local output")}</summary><pre class="wrap">${esc(s.validation.output)}</pre></details>`:''}</div>`:''}
  ${s.state==='cancelled'?L("<p class=\"note\">Proje dosyalarına yazılmadı.</p>","<p class=\"note\">No project files were written.</p>"):''}
- ${s.changes.length?`<h3>${s.changes.length} ${L("dosya","files")}</h3>${s.changes.map(t=>btn('diff',`<code>${esc(t.name)}</code><span class="spacer"></span><span class="sub">${fileLabel(t)}</span>${icon('small')}`,'change','file',t.name)).join('')}`:''}
+ ${s.changes.length?`<h3>${s.changes.length} ${L("dosya",s.changes.length===1?"file":"files")}</h3>${s.changes.map(t=>btn('diff',`<code>${esc(t.name)}</code><span class="spacer"></span><span class="sub">${fileLabel(t)}</span>${icon('small')}`,'change','file',t.name)).join('')}`:''}
  ${s.conflicts?.length?`<div class="alert">${L('Çakışmaları düzeltme isteğiyle çöz.','Request changes to resolve remaining conflicts.')} · ${esc(s.conflicts.join(', '))}</div>`:''}
+ ${s.state==='ready'&&!s.demo&&s.changes.length&&!s.conflicts?.length?`<div class="between mergeRow"><span class="sub">${L('Diskteki değişiklikleri koru · 0 istek','Keep changes on disk · 0 requests')}</span>${btn('mergeLocal',L('Birleştir ve yerelde denetle','Merge and recheck locally'),'outline sm','branch')}</div>`:''}
  <div class="row end actionbar">${s.state==='ready'&&(rev?.issues.length||s.validation?.ok===false)?btn('fixIssues',L('Sorunları düzelt','Fix these issues'),'outline','check'):''}${s.state==='ready'?btn('replan',L("Düzeltme iste","Request changes"),'outline','replan')+(s.changes.length?btn('apply',s.demo?L("Provayı tamamla","Finish demo"):L("Değişiklikleri uygula","Apply changes"),'primary','check','',!!s.conflicts?.length):btn('new',L("Yeni çalışma","New session"),'primary','add')):((s.state==='applied'&&!s.demo)?btn('undo',L("Geri al","Undo"),'outline danger','replan'):'')+btn('new',L("Yeni çalışma","New session"),'primary','add')}</div></div>`
 }
 function runScreen(s){
@@ -194,7 +197,8 @@ function runScreen(s){
  ${!done?btn('cancel',L("İptal et","Cancel"),'ghost sm','stop'):''}</div>
  <h1>${esc(s.prompt)}</h1><div class="steps">${['Plan',L("Onay","Approval"),L("Geliştirme","Work"),L("İnceleme","Review")].map((label,i)=>`<div class="step ${i===phase?'active':i<phase?'past':''}"><i>${i<phase?'✓':i+1}</i>${label}</div>`).join('<hr>')}</div>
  ${usageLine(s)}${treePanel(s)}
- ${!s.demo&&!planReady()&&!done?`<div class="between box"><span>${L("Devam etmek için bağlantılarını doğrula.","Check your connections to continue.")}</span>${btn('accounts',L("Bağlantılar","Connections"),'outline','lock')}</div>`:''}
+ ${!s.demo&&!s.localPending&&!planReady()&&!done?`<div class="between box"><span>${L("Devam etmek için bağlantılarını doğrula.","Check your connections to continue.")}</span>${btn('accounts',L("Bağlantılar","Connections"),'outline','lock')}</div>`:''}
+ ${s.localOnly&&['error','paused','ask'].includes(s.state)?btn('keepLocal',L('Yerel sonuca dön','Return to local result'),'outline','branch'):''}
  ${s.state==='ask'&&s.asks.length?question(s):''}
  ${s.state==='approve'?planEditor(s):done?result(s):statusBox(s)}
  <div class="log"><div class="between"><h3>${L("Çalışma günlüğü","Activity")}</h3><small>${L("En yeni üstte","Latest first")}</small></div>
@@ -311,15 +315,33 @@ function zoomSite(which){
  show('zoomSite',(which==='desktop'?L("Masaüstü","Desktop"):L("Mobil","Mobile"))+' · '+screen.data.viewport.join(' × '),`<div class="zoomView"><img alt="${L("Sayfa görüntüsü","Page screenshot")}" src="data:image/jpeg;base64,${esc(screen.jpeg)}"></div><footer class="between"><span class="sub">${L("İlk ekran ·","First screen ·")} ${esc(new URL(S.run.site.url).hostname)}</span>${btn('enlarge',which==='desktop'?L("Mobil görünüm","Mobile view"):L("Masaüstü görünümü","Desktop view"),'outline sm','',which==='desktop'?'mobile':'desktop')}</footer>`,true)
 }
 
+function extendChat(s){
+ if(s.state!=='answered')return toast(L('Önce sürdürme seçeneğini kullan.','Use Resume to extend this session.'))
+ const msg=s.allAgents?L('Tam karşılaştırma için en az dört istek gerekir. ','A full comparison needs at least four requests. '):''
+ return confirmAction(L('6 istek eklensin mi?','Add 6 requests?'),msg+L('Yazdığın soru korunacak.','Your question will stay in the composer.'),L('Ekle','Add'),()=>send('extend'))
+}
 function act(a,v){
  const s=S.run
  if(a==='archive')return openHistory()
  if(a==='archivePage')return searchHistory(archiveState.query,Number(v))
  if(a==='archiveOpen'){closeModal();return send('open',v)}
  if(a==='extend')return send('extend')
+ if(a==='keepLocal')return send(a,s.id)
+ if(a==='mergeLocal')return mergeDialog(s)
+ if(a==='runMerge'){
+  const check=$('mergeCheck').value
+  closeModal();return send('mergeLocal',{id:s.id,check})
+ }
+ if(a==='opinion'||a==='reviewOnly')return reviewerDialog(s,a==='opinion')
+ if(a==='sendOpinion'||a==='sendReview'){
+  const reviewer=$('newReviewer').value
+  closeModal()
+  return a==='sendOpinion'?send('opinion',{id:s.id,index:s.messages.length-1,reviewer}):send('reviewOnly',{id:s.id,reviewer,more:s.calls>=s.limit})
+ }
  if(a.startsWith('copy')){
   const [i,j]=v.split('-')
-  const text=a==='copyDiff'?currentPatch:a==='copyReview'?[s.review.summary,...s.review.issues,...s.review.checks].join('\n'):i==='live'?Object.values(s.panelAnswers)[j]?.text:j==null?s.messages[i]?.text:s.messages[i]?.answers?.[j]?.text
+  const review=s.review||s.oldReview
+  const text=a==='copyOpinion'?s.messages[i]?.secondOpinion?.text:a==='copyDiff'?currentPatch:a==='copyReview'?[review.summary,...review.issues,...review.checks].join('\n'):i==='live'?Object.values(s.panelAnswers)[j]?.text:j==null?s.messages[i]?.text:s.messages[i]?.answers?.[j]?.text
   if(text){send('copyText',text);toast(L('Kopyalandı.','Copied.'))}
   return
  }
@@ -343,6 +365,7 @@ function act(a,v){
  if(a==='beginWeb')return submitWeb()
  if(a==='enlarge')return zoomSite(v)
  if(a==='compare'||a==='refreshSite'){
+  if(needsExtension(s))return extendChat(s)
   if(s.allAgents?!allReady():!ready(s.leader))return accounts()
   const compare=a==='compare'
   const goal=compare?L("Bu sayfayı projemle karşılaştır. Dosyaları kaynak göstererek kullanıcı deneyimi, mobil düzen ve erişilebilirlik farklarını açıkla.","Compare this page with my project. Cite files when describing UX, mobile layout and accessibility differences."):L("Sayfayı yeniden incele ve şu anki durumu özetle.","Review this page again and summarize the current state.")
@@ -360,7 +383,7 @@ function act(a,v){
   const q=$('follow').value.trim()
   if(!q)return $('follow').focus()
   if(s.allAgents?!allReady():!ready(s.leader))return accounts()
-  if(s.calls>=s.limit)return s.state==='answered'?confirmAction(L('6 istek eklensin mi?','Add 6 requests?'),L('Yazdığın soru korunacak.','Your question will stay in the composer.'),L('Ekle','Add'),()=>send('extend')):toast(L('Önce sürdürme seçeneğini kullan.','Use Resume to extend this session.'))
+  if(needsExtension(s))return extendChat(s)
   const submit=()=>{chatDrafts.delete(s.id);send('followup',q)}
   return sendQuestion(q,s.leader,null,submit)
  }
@@ -398,7 +421,7 @@ function act(a,v){
  if(a==='apply'||a==='undo'){
   if(s.demo)return send(a,s.id)
   const undo=a==='undo'
-  return confirmAction(undo?L("Önceki sürüm geri yüklensin mi?","Restore the previous version?"):L("Projeye uygulansın mı?","Apply to project?"),((s.review?.issues.length||s.validation?.ok===false)&&!undo?L("İnceleme bulguları hâlâ açık. ","There are unresolved review findings. "):'')+(undo?L("Bu çalışmada eklenen yeni dosyalar kaldırılır, düzenlenenler geri yüklenir.","New files from this session will be removed and edited files restored."):L("Taslak yerel dosyalara yazılacak.","The draft will be written to local files.")+(s.validation?'':L(" Yerel testler çalıştırılmadı."," Local tests were not run.")))+L(" Sonradan yapılmış değişiklik bulunursa işlem durur.\n\n"," Trio stops if it detects subsequent changes.\n\n")+s.changes.map(t=>fileLabel(t)+' · '+t.name).join('\n'),undo?L("Geri al","Undo"):L("Onayla ve uygula","Confirm and apply"),()=>send(a,s.id),undo)
+  return confirmAction(undo?L("Önceki sürüm geri yüklensin mi?","Restore the previous version?"):L("Projeye uygulansın mı?","Apply to project?"),(((s.review||s.oldReview)?.issues.length||s.validation?.ok===false)&&!undo?L("İnceleme bulguları hâlâ açık. ","There are unresolved review findings. "):'')+(s.localOnly&&!undo?L("Birleştirmeden sonra yalnızca yerel kontrol yapıldı. ","Only local checks ran after the merge. "):'')+(undo?L("Bu çalışmada eklenen yeni dosyalar kaldırılır, düzenlenenler geri yüklenir.","New files from this session will be removed and edited files restored."):L("Taslak yerel dosyalara yazılacak.","The draft will be written to local files.")+(s.validation?'':L(" Yerel testler çalıştırılmadı."," Local tests were not run.")))+L(" Sonradan yapılmış değişiklik bulunursa işlem durur.\n\n"," Trio stops if it detects subsequent changes.\n\n")+s.changes.map(t=>fileLabel(t)+' · '+t.name).join('\n'),undo?L("Geri al","Undo"):L("Onayla ve uygula","Confirm and apply"),()=>send(a,s.id),undo)
  }
  if(a==='option'){answer=s.asks[0].options[Number(v)];$('answer').value=answer;return $('answer').focus()}
  if(a==='answer'){if(!answer.trim())return toast(L("Bir yanıt gir.","Enter an answer."));return send(a,answer)}

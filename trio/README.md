@@ -1,4 +1,4 @@
-# Trio 1.7.2 · Mac
+# Trio 1.8 · Mac
 
 ## English quick start
 
@@ -11,6 +11,15 @@ Open **Connections** to check sign-ins and review each provider’s extra spendi
 - **Project memory** lets you edit, pin or remove notes shared by the three agents for this folder. You can also disable automatic saving or memory use. Changes affect the next request. General chat and website-only reviews stay separate.
 - **Plan** requires a project folder. Open **Lead** to choose a connected leader and set a task count from 1 to 12, or let the leader decide. Connect the leader, assigned agents and final reviewer. The leader can take tasks. Trio suggests a reviewer without assigned edits whenever possible.
 
+### What changed in 1.8
+
+- **Merge and recheck locally** updates a reviewed draft with compatible edits from disk. Choose a check to run offline in a temporary copy. This costs zero model requests and works at the request cap. A conflict or changed rename or deletion leaves the original draft intact. Use **Request changes** to resolve it. Review the diff and any failed checks before **Apply changes**. Undo restores the version on disk at merge time.
+- The previous AI review is labeled **Review before merge**. For an updated assessment, choose **Request AI review** and pick a reviewer. This skips planning and worker tasks. If the review stops, **Return to local result** keeps the merged draft available.
+- **Ask all three** shuffles replies and sends the question and lettered answers to the comparing agent. Trio hides the author fields and masks common provider names in the comparison copy. Writing style can still give clues. The result reveals each original answer and its author. Use **Get second opinion** on the latest comparison for a separate assessment from a different agent. It sees the same labeled answers without the first verdict. This costs one extra subscription request under normal conditions.
+- New three-agent chats start at 24 requests, enough for six standard comparisons. A new question needs room for all four requests. Extra reads, repairs and second opinions also count. Single-agent chats start at 14. Existing sessions retain their limits.
+- Each subscription step gets at most one automatic repair for malformed JSON, a reply blocked by the secret filter or a text mismatch. Trio sends a brief reason and the original context. It discards rejected output and rechecks the replacement. Quota errors, unauthorized edits and direct API calls never trigger automatic repair.
+- The task picker and model validation now use the same subscription model list.
+
 ### What changed in 1.7.2
 
 **Before sending a request**, Trio checks saved file contents, both sides of draft and conflict changes, and the earlier messages it will reuse. If a file may contain a secret, Trio skips it when optional. If a task needs it, or the saved instructions or changes look sensitive, Trio stops before contacting the agent. Check the file and replan, or start a new session with clean inputs. Opening an old session leaves its saved contents intact.
@@ -19,7 +28,7 @@ Open **Connections** to check sign-ins and review each provider’s extra spendi
 
 ### Highlights from 1.7.1
 
-**Ask all three** works in Ask and Review website. The three signed-in agents respond independently. The selected agent makes a fourth request to compare their replies. Expand the individual answers and check the original evidence. Each follow-up repeats this process. Extra file reads count separately. Chats start with 14 requests. At the limit you can approve six more. This mode uses subscriptions only. On failure, resume just the missing work, or compare two completed answers. Adding instructions on resume requests fresh answers from all three.
+**Ask all three** works in Ask and Review website. The three signed-in agents respond independently. The selected agent makes a fourth request to compare their replies. Expand the individual answers and check the original evidence. Each follow-up repeats this process. Extra file reads count separately. New single-agent chats start with 14 requests and three-agent chats with 24. At the limit you can approve six more. This mode uses subscriptions only. On failure, resume just the missing work, or compare two completed answers. Adding instructions on resume requests fresh answers from all three.
 
 **Search all** beside History opens all local sessions, 50 at a time. Search by project or initial message. Turkish searches such as `istanbul` and `ışık` match `İstanbul` and `IŞIK` in either language. Deleting an entry also removes its local snapshots, undo data and automatic notes. Project files, edited notes, pinned notes and usage records are preserved.
 
@@ -27,7 +36,7 @@ Open **Connections** to check sign-ins and review each provider’s extra spendi
 
 **Draft recovery** reloads current files on Replan, merges non-overlapping edits and retains conflicting proposals for inspection. Assign a conflicting file to a task to reconcile the versions, or choose **Keep disk version** to drop that proposal. If a file leaves the approved scope, keep its disk version. Your current project stays unchanged until Apply. Approve each new plan. The next plan receives the earlier review. **Fix these issues** starts a focused revision. Check the failed output before choosing to share it with the team for that round. The previous local check is selected again for the next approval.
 
-**File handling** supports up to 20 editable paths totalling 180 KB per task. Split larger tasks. Unsupported or private paths are removed from generated plans and flagged. Text-based Xcode and Unity formats are supported. One automatic subscription retry is allowed for an exact-text mismatch. Direct API requests and quota errors never retry automatically. Add **Rename or delete files** operations manually in the plan. Use the new path for edits. After **Request changes**, use **Remove** beside an **Already staged** action to cancel it. A note alone does not cancel a file operation. Removing a rename returns draft edits to the original path. Removing a deletion restores the earlier draft when available. The project stays unchanged until **Apply changes**. Renames require a new, unused relative path. The final confirmation lists both the removal and the new file. Undo checks for intervening edits. New project directories use 0755. Private app data remains restricted.
+**File handling** supports up to 20 editable paths totalling 180 KB per task. Split larger tasks. Unsupported or private paths are removed from generated plans and flagged. Text-based Xcode and Unity formats are supported. The automatic repair limit includes exact-text mismatches. Direct API requests and quota errors never retry automatically. Add **Rename or delete files** operations manually in the plan. Use the new path for edits. After **Request changes**, use **Remove** beside an **Already staged** action to cancel it. A note alone does not cancel a file operation. Removing a rename returns draft edits to the original path. Removing a deletion restores the earlier draft when available. The project stays unchanged until **Apply changes**. Renames require a new, unused relative path. The final confirmation lists both the removal and the new file. Undo checks for intervening edits. New project directories use 0755. Private app data remains restricted.
 
 **Swift · Xcode** parses changed Swift files and checks property lists, entitlements, project metadata and storyboard or scheme XML in an offline temporary copy. It does not build, link, sign or run an Xcode target.
 
@@ -67,7 +76,7 @@ Trio cannot enforce a provider-side promotional-credit-only policy. Check the pr
 
 Use **Pause** or reopen an interrupted session from **History**. **Resume from here** shows progress, any usage limit and the remaining assignments. Add an optional note and choose another leader, respondent or pending assignee. Confirm any new recipients before continuing. Successful tasks are kept. An interrupted request restarts and can use more quota.
 
-Trio counts attempts per agent within each session. Use **Connections → Usage** to check a provider’s actual balance. A rate limit stops further scheduling while independent requests already in flight can finish. Trio waits for your choice before retrying or switching agents. Chats start with 14 requests. At the limit choose **Add 6 requests**. Approving a plan allows at least three requests per remaining task and review step, including two potential file reads each. The plan shows its request cap. This cap cannot enforce a spending limit.
+Trio counts attempts per agent within each session. Use **Connections → Usage** to check a provider’s actual balance. A rate limit stops further scheduling while independent requests already in flight can finish. Trio waits for your choice before retrying or switching agents. New single-agent chats start with 14 requests and three-agent chats with 24. At the limit choose **Add 6 requests**. Approving a plan allows at least three requests per remaining task and review step, including two potential file reads each. The plan shows its request cap. This cap cannot enforce a spending limit.
 
 Session history, saved source snapshots, drafts, undo data and memory live under `~/Library/Application Support/Trio`. Assigned providers can receive relevant project files, notes, decisions and drafts. Keep credentials and sensitive data out of prompts and shared files. Only run code checks in projects you trust.
 
@@ -77,7 +86,16 @@ Session history, saved source snapshots, drafts, undo data and memory live under
 
 Trio logosunun yanındaki **EN** veya **TR** düğmesi arayüzü, Mac menülerini ve sonraki model yanıtlarının dilini değiştirir. Tercihin bu Mac’te saklanır. Önceki mesajların ve notların metni korunur.
 
-Trio 1.7.2’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfanın masaüstü ve mobil görünümlerini inceleyebilir veya **Plan hazırla** ile üç ajanı birlikte çalıştırabilirsin. Soru ve web incelemesi proje dosyalarını değiştirmez.
+Trio 1.8’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfanın masaüstü ve mobil görünümlerini inceleyebilir veya **Plan hazırla** ile üç ajanı birlikte çalıştırabilirsin. Soru ve web incelemesi proje dosyalarını değiştirmez.
+
+## 1.8 ile gelen yenilikler
+
+- **Birleştir ve yerelde denetle** diskteki uyumlu değişiklikleri incelenmiş taslağa ekler. Seçtiğin kontrol geçici kopyada çevrimdışı çalışır. Model isteği gönderilmez. İstek sınırında da kullanabilirsin. Çakışma varsa ya da silinecek veya taşınacak dosya değişmişse taslak korunur. **Düzeltme iste** ile çakışmayı çözebilirsin. Farkları ve kontrol sonucunu inceleyip **Değişiklikleri uygula** seçeneğini kullan. Geri alırsan dosyalar birleştirme anındaki sürüme döner.
+- **Birleştirme öncesi inceleme** eski taslak içindir. Yeni bir görüş almak istersen **Yapay zekâ incelemesi iste** ile bir ajan seç. Plan ve görevler tekrarlanmaz. İnceleme durursa **Yerel sonuca dön** ile birleştirilmiş taslağı açabilirsin.
+- **Üçüne sor** yanıtları karıştırır. Karşılaştırmayı yapan ajan soruyu ve harflerle işaretlenmiş yanıtları alır. Trio yazar bilgisini gizler ve karşılaştırma kopyasında yaygın sağlayıcı adlarını maskeler. Yazım tarzı yine de ipucu verebilir. Sonuçta özgün yanıtları ve yazarlarını görürsün. Son karşılaştırmada **İkinci görüş al** ile başka bir ajana aynı yanıtları ilk değerlendirmeyi göstermeden karşılaştırabilirsin. Normalde bir ek abonelik isteği kullanılır.
+- Yeni üç ajanlı sohbetler 24 istekle başlar. Altı standart karşılaştırmaya yeter. Yeni bir soru için en az dört istek gerekir. Ek okumalar, düzeltmeler ve ikinci görüşler de sayılır. Tek ajanlı sohbetler 14 istekle başlar. Eski çalışmalar kendi sınırlarını korur.
+- Geçersiz JSON, gizli bilgi filtresine takılan yanıt veya eşleşmeyen düzenleme için her abonelik adımında en fazla bir otomatik düzeltme yapılır. Trio yalnızca kısa bir açıklama ile ilk bağlamı gönderir. Reddedilen yanıtı atar ve yeni yanıtı tekrar denetler. Kota hatalarında, izin dışı düzenlemelerde ve doğrudan API isteklerinde otomatik düzeltme yapılmaz.
+- Görevlerdeki model seçenekleri ve model doğrulaması artık aynı abonelik listesini kullanır.
 
 ## 1.7.2 ile gelen yenilikler
 
@@ -93,7 +111,7 @@ Trio 1.7.2’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfan�
 
 **Planı yenile** diskteki sürümleri okur ve çakışmayan değişiklikleri birleştirir. Çakışan düzenlemeyi incele. İki sürümü uzlaştırmak için dosyayı bir göreve ata veya önceki öneriden vazgeçmek için **Disktekini koru** seçeneğini kullan. Önceki inceleme bulguları yeni plana taşınır. **Sorunları düzelt** ile yeni tur başlatabilirsin. Başarısız test çıktısını yalnızca kontrol edip paylaşımı onayladığında ekip alır. Aynı kontrol yeni planda tekrar seçili gelir.
 
-**Dosyayı taşı veya sil** işlemlerini plana kendin eklersin. Yeni yol boşta olmalı. **Düzeltme iste** sonrasında, **Taslakta bekliyor** bölümündeki **Kaldır** düğmesiyle bir işlemi iptal edebilirsin. Tek başına not yazmak işlemi iptal etmez. Taşımayı iptal ettiğinde düzenlemeler eski dosya yoluna döner. Silmeyi iptal ettiğinde varsa önceki taslak geri gelir. Değişiklikler son onaya kadar taslakta bekler. Çalışma dizinlerinde yeni klasörler 0755 izniyle açılır. Görev başına en çok 20 düzenlenebilir dosya ve toplam 180 KB kaynak kullanılır. Eşleşmeyen düzenleme abonelikte bir kez yeniden denenir. API çağrıları ve kota hataları otomatik tekrarlanmaz.
+**Dosyayı taşı veya sil** işlemlerini plana kendin eklersin. Yeni yol boşta olmalı. **Düzeltme iste** sonrasında, **Taslakta bekliyor** bölümündeki **Kaldır** düğmesiyle bir işlemi iptal edebilirsin. Tek başına not yazmak işlemi iptal etmez. Taşımayı iptal ettiğinde düzenlemeler eski dosya yoluna döner. Silmeyi iptal ettiğinde varsa önceki taslak geri gelir. Değişiklikler son onaya kadar taslakta bekler. Çalışma dizinlerinde yeni klasörler 0755 izniyle açılır. Görev başına en çok 20 düzenlenebilir dosya ve toplam 180 KB kaynak kullanılır. Abonelikte otomatik düzeltme sınırı eşleşmeyen düzenlemeleri de kapsar. API çağrıları ve kota hataları otomatik tekrarlanmaz.
 
 Gizli bilgi filtresi tırnaksız değerleri INI ve YAML gibi yapılandırma dosyalarında denetler. Betiklerde, notlarda ve istemlerde harf ve rakam karışımı gibi rastgele görünen tırnaksız değerleri engeller. Kaynak kodunda `password: newPassword` gibi değişkenler kullanılabilir. **Required** gibi form mesajlarına ve çeviri dosyalarındaki sözcüklere izin verilir. Tırnak içindeki kimlik bilgileri ve bilinen anahtar biçimleri korunur. `.env` gibi gizli dosyalar kapsam dışında kalır.
 
@@ -209,7 +227,7 @@ Trio ücretli ek kullanımı kapatamaz ve hesap bakiyelerini göremez. Otomatik 
 - [ChatGPT kullanım ekranı](https://chatgpt.com/codex/settings/usage) içinde ek kredi kullanımı ve otomatik yükleme.
 - [Grok ek kullanım ayarları](https://docs.grok.com/x-subscription/extra-usage) içinde Auto Top-up, ek kullanım ve [aylık harcama sınırı](https://docs.grok.com/x-subscription/spending-caps).
 
-Sohbette her soru varsayılan olarak bir model isteği gönderir. Ek dosya talepleri her biri için birer istek daha gerektirir. Ek soru ve dosya isteği yoksa plan için bir, her görev için bir ve son inceleme için bir istek kullanılır. Sohbette ilk sınır 14 istektir. Planı onayladığında her görev ve son inceleme için iki ek okuma dahil en az üçer istek ayrılır. Sınırda onayınla 6 istek daha eklenebilir. Bu sayı bir parasal sınır veya token sınırı değildir. Ajan başına deneme sayısını çalışma ekranında, gerçek kullanımını **Bağlantılar → Kullanım** üzerinden takip edebilirsin. Kota hatasında başlamış bağımsız işler tamamlanabilir. Trio yeni görevleri ve tekrar denemeyi kararına kadar bekletir.
+Sohbette her soru varsayılan olarak bir model isteği gönderir. Ek dosya talepleri her biri için birer istek daha gerektirir. Ek soru ve dosya isteği yoksa plan için bir, her görev için bir ve son inceleme için bir istek kullanılır. Tek ajanla ilk sınır 14, Üçüne sor ile 24 istektir. Planı onayladığında her görev ve son inceleme için iki ek okuma dahil en az üçer istek ayrılır. Sınırda onayınla 6 istek daha eklenebilir. Bu sayı bir parasal sınır veya token sınırı değildir. Ajan başına deneme sayısını çalışma ekranında, gerçek kullanımını **Bağlantılar → Kullanım** üzerinden takip edebilirsin. Kota hatasında başlamış bağımsız işler tamamlanabilir. Trio yeni görevleri ve tekrar denemeyi kararına kadar bekletir.
 
 ## Veriler ve sınırlar
 

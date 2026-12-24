@@ -1,6 +1,12 @@
 'use strict'
 // Translate only Trio status strings. Never rewrite generated answers, project text or diffs.
 const notices={
+ "Yerel kontrol sonucu korundu.":"Local check result retained.",
+ "Yanıt biçimi geçersiz. Bir kez düzeltiliyor.":"Invalid reply format. Trying one repair.",
+ "Hassas yanıt reddedildi. Bir kez düzeltiliyor.":"Sensitive reply rejected. Trying one repair.",
+ "Otomatik birleştirme yapılamadı. Taslak korundu. Düzeltme iste.":"The merge has conflicts. Your draft is intact. Use Request changes to resolve them.",
+ "Yerel kontrol durdu. Önceki taslak korundu.":"Local check stopped. Your previous draft is intact.",
+ "İkinci görüş hazırlanıyor…":"Getting a second opinion…",
  "Kayıtlı dosya hassas veya kapsam dışında • ":"Saved file may contain sensitive data or is outside scope. Check the file and replan • ",
  "Kayıtlı içerikte olası bir gizli bilgi bulundu. Yeni bir çalışma aç.":"Saved text may contain a secret. Start a new session.",
  "İstek sınırı artırıldı.":"Request cap increased.",

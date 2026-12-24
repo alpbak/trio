@@ -6,6 +6,7 @@ const countLabel=(i)=>L('Görev '+(Number(i)+1),'Task '+(Number(i)+1))
 const providerOptions=value=>ids.map(id=>`<option value="${id}" ${id===value?'selected':''}>${name[id]}${S.accounts[id]?.ok?'':L(' · Bağlı değil',' · Offline')}</option>`).join('')
 const picker=(value,id,label)=>`<select id="${id}" aria-label="${esc(label)}">${providerOptions(value)}</select>`
 const planReady=()=>S.checked&&!S.login&&!S.syncing&&ids.some(id=>S.accounts[id]?.ok)
+const checkOptions=(check,merge=false)=>[['none',L('Yalnızca ajan incelemesi','Agent review only')],['syntax',L('Sözdizimi','Syntax')+' · JS, JSON, PHP, Python'],['swift','Swift · Xcode (parse + lint)'],['node','Node.js · node --test'],['python','Python · unittest discover']].slice(merge?1:0).map(([id,n])=>`<option value="${id}" ${check===id?'selected':''}>${n}</option>`).join('')
 function settings(){
  show('settings',L('Çalışma tercihleri','Run preferences'),`<div class="stack">
  <div class="between"><b>${L('Planı kim yönetsin?','Who leads the plan?')}</b>${picker(leader,'leader',L('Koordinatör','Leader'))}</div>
@@ -48,9 +49,9 @@ function planEditor(s){
  <p class="note">${L('Tek başına çalışan bir görev, öncekilerin bitmesini bekler ve sonrakileri bekletir. Ortak dosya veya ajan kullanan görevler sırayla yürür.','A solo task waits for all previous tasks and blocks later ones. Tasks sharing files or agents run in order.')}</p>
  ${s.demo?'':`<div class="box localChoice stack">
  ${s.project.repo?`<label class="check"><input type="checkbox" id="worktrees" ${p.worktrees?'checked':''}><span><b>${L('Görev başına geçici Git çalışma ağacı','Temporary Git worktree per task')}</b><small>${L('Temiz bir Git kökü gerekir. Her görev ayrı kopyada doğrulanır. Onaya kadar proje dosyaları değişmez.','Requires a clean Git root. Each draft is checked in a separate checkout. Project files stay unchanged until approval.')}</small></span></label>`:''}
- <div class="between"><b>${L('Yerel kontrol','Local checks')}</b><select id="localCheck" aria-label="${L('Yerel kontrol','Local checks')}">${[['none',L('Yalnızca ajan incelemesi','Agent review only')],['syntax',L('Sözdizimi','Syntax')+' · JS, JSON, PHP, Python'],['swift','Swift · Xcode (parse + lint)'],['node','Node.js · node --test'],['python','Python · unittest discover']].map(([id,n])=>`<option value="${id}" ${p.check===id?'selected':''}>${n}</option>`).join('')}</select></div>
+ <div class="between"><b>${L('Yerel kontrol','Local checks')}</b><select id="localCheck" aria-label="${L('Yerel kontrol','Local checks')}">${checkOptions(p.check)}</select></div>
  <p class="sub">${L('Testler ağ erişimi olmadan geçici kopyada çalışır. Yalnızca güvendiğin projelerde test çalıştır.','Local checks run offline in a temporary copy. Only run tests for trusted projects.')}</p></div>`}
- ${s.demo?'':`<p class="note">${L('Görev başına 180 KB. Abonelik modelleri kullanılır. Her görev için bir eşleştirme hatası otomatik düzeltilir. İstek sınırı','180 KB per task. Model choices apply to subscriptions. One automatic repair per task for text mismatches. Request cap')} · ${Math.max(s.limit,s.calls+3*(p.tasks.length+1))}</p>`}
+ ${s.demo?'':`<p class="note">${L('Görev başına 180 KB. Abonelik modelleri kullanılır. Hatalı JSON, hassas yanıt veya eşleşmeyen düzenleme için bir kez daha denenir. İstek sınırı','180 KB per task. Model choices apply to subscriptions. One retry per task for malformed JSON, filtered replies or text mismatches. Request cap')} · ${Math.max(s.limit,s.calls+3*(p.tasks.length+1))}</p>`}
  <div class="row end actionbar">${btn('replan',L('Yeniden planla','Replan'),'ghost','replan')}${btn('accept',L('Planı onayla ve başlat','Approve and start'),'primary','play')}</div></div>`
 }
 let fileSelection
@@ -155,14 +156,17 @@ function resumeBox(s){
  ${s.allAgents?`<p class="sub">${L('Yeni talimat girersen üçü de yeniden yanıtlar.','Adding instructions requests fresh answers from all three.')}</p>`:''}
  <textarea id="resumeNote" rows="2" maxlength="4000" placeholder="${L('İsteğe bağlı · Yeni talimat ekle…','Optional · Add instructions before resuming…')}">${esc(drafts.note||'')}</textarea>
  <p class="sub">${L('Tamamlanan görevler korunur. Yeni seçilen ajanlar ilgili proje ve çalışma bağlamını alabilir.','Completed tasks are kept. Newly selected agents may receive the relevant project and session context.')}</p>
- <div class="row end">${chat?'':btn('replan',L('Planı yenile','Replan'),'ghost','replan')}${btn('continue',s.calls>=s.limit?L('6 istek ekle ve sürdür','Add 6 requests and resume'):L('Sürdür','Resume'),'primary','play')}</div></div>`
+ <div class="row end">${chat?'':btn('replan',L('Planı yenile','Replan'),'ghost','replan')}${btn('continue',needsExtension(s,drafts)?L('6 istek ekle ve sürdür','Add 6 requests and resume'):L('Sürdür','Resume'),'primary','play')}</div></div>`
 }
 function readResume(){
  const s=S.run
  if(!$('resumeLeader'))return
  const assignments={}
  for(const sel of document.querySelectorAll('.resume select[id^=assign]'))assignments[sel.id.slice(6)]=sel.value
- resumeDraft={id:s.id,reviewer:$('resumeReviewer')?.value||null,partial:!!$('partial')?.checked,leader:$('resumeLeader').value,assignments,apiSlot:$('apiSlot')?.value||null,note:$('resumeNote').value,more:s.calls>=s.limit}
+ resumeDraft={id:s.id,reviewer:$('resumeReviewer')?.value||null,partial:!!$('partial')?.checked,leader:$('resumeLeader').value,assignments,apiSlot:$('apiSlot')?.value||null,note:$('resumeNote').value}
+ resumeDraft.more=needsExtension(s,resumeDraft)
+ const button=document.querySelector('.resume [data-a="continue"]')
+ if(button)button.innerHTML=icon('play')+(resumeDraft.more?L('6 istek ekle ve sürdür','Add 6 requests and resume'):L('Sürdür','Resume'))
 }
 function continueRun(){
  readResume()
@@ -183,12 +187,12 @@ function continueRun(){
 }
 function statusBox(s){
  const retry=['paused','error'].includes(s.state)
- const title=({plan:L('Plan hazırlanıyor','Creating plan'),work:L('Görevler yürütülüyor','Running tasks'),verify:L('Yerel kontrol','Local checks'),review:L('Taslak inceleniyor','Reviewing draft')})[s.phase]
+ const title=s.localPending?L('Yerel kontrol','Local checks'):({plan:L('Plan hazırlanıyor','Creating plan'),work:L('Görevler yürütülüyor','Running tasks'),verify:L('Yerel kontrol','Local checks'),review:L('Taslak inceleniyor','Reviewing draft')})[s.phase]
  return `${retry?resumeBox(s):''}<div class="box"><div class="between panelTitle"><h2 class="inline">${running()?'<span class="loading"></span>'+title:L('Görev durumu','Task status')}</h2>
  ${running()?btn('pause',L('Duraklat','Pause'),'outline','pause'):''}</div>
  ${s.plan?`<p class="wrap">${esc(s.plan.contract)}</p><div class="tasks">${s.plan.tasks.map((t,i)=>`<div class="task"><div class="between"><span class="inline">${avatar(t.agent,true)}<b>${i+1} · ${name[t.agent]}</b></span>
  <span class="pill">${s.done[i]?L('Tamamlandı','Done'):s.issues?.[i]?L('Durduruldu','Stopped'):s.active?.includes(String(i))?L('Çalışıyor','Running'):s.asks.some(q=>q.slot===String(i))?L('Karar gerekli','Needs input'):L('Bekliyor','Queued')}</span></div><p class="wrap">${esc(s.done[i]?.summary||t.job)}</p><div class="sub wrap">${esc(t.tokens?.model||t.model||'')} ${esc(t.effort||'')}${tokenLine(t.tokens)}<br>${esc(t.files.join(', ')||L('Yalnızca inceleme','Read-only'))}</div></div>`).join('')}</div>`:''}
- ${!running()?'':`<textarea rows="2" id="note" maxlength="4000" placeholder="${L('Talimat ekle…','Add an instruction…')}">${esc(note)}</textarea>
+ ${!running()||s.localPending?'':`<textarea rows="2" id="note" maxlength="4000" placeholder="${L('Talimat ekle…','Add an instruction…')}">${esc(note)}</textarea>
  <div class="row end actionbar">${btn('replan',L('Planı yenile','Replan'),'ghost','replan')}${btn('note',L('Talimat ver','Send instruction'),'outline','up')}</div>`}</div>`
 }
 function treePanel(s){

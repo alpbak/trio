@@ -1,3 +1,4 @@
+import {modelChoices} from './activity.mjs'
 import {cleanInterrupted} from './worktrees.mjs'
 import {ProjectMemory,memoryProject} from './memory.mjs'
 import {newChat,Conversation} from './conversation.mjs'
@@ -54,6 +55,11 @@ function searchForms(value){
  const text=value.normalize('NFC')
  return [text.toLocaleLowerCase('tr-TR'),text.toLowerCase()]
 }
+function interrupted(s){
+ if(s.localPending)return 'ready'
+ if(s.opinionPending)return 'answered'
+ return s.asks?.length?'ask':'paused'
+}
 function summary(s){
  const name=s.site?new URL(s.site.url).hostname:s.project.name
  return {root:s.project?.root,mode:s.mode,id:s.id,time:s.time,name,prompt:s.prompt.slice(0,70),state:s.state,
@@ -62,7 +68,7 @@ function summary(s){
 for(const file of fs.readdirSync(dir)){
  if(/^[0-9a-f-]{36}\.json$/.test(file)){
   try{const s=JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'));if(s.id+'.json'===file){
-   if(s.state==='running')s.state=s.asks?.length?'ask':'paused'
+   if(s.state==='running')s.state=interrupted(s)
    catalog.set(s.id,summary(s))
   }}catch{}
  }
@@ -94,7 +100,7 @@ function write(event){
 const describe=p=>p&&{...p,files:undefined,count:p.files.length}
 function render(){
  const s=engine?.s
- send({kind:'state',lang,accounts,hybrid:hybrid.status(activeProject()?.root||'',s?.id),checked,syncing,login:auth?.id||null,locked,
+ send({kind:'state',lang,accounts,modelChoices,hybrid:hybrid.status(activeProject()?.root||'',s?.id),checked,syncing,login:auth?.id||null,locked,
   memory:memoryView(activeProject()),recent:[...catalog.values()].sort((a,b)=>b.time-a.time).slice(0,80).map(({root,search,...info})=>info),project:describe(picked)||null,
   run:s?{...s,conflicts:Object.keys(s.conflicts||{}),unavailable:Object.keys(s.conflicts||{}).filter(n=>s.conflicts[n].unavailable),sharedFailure:undefined,previousReview:undefined,project:describe(s.project),base:undefined,draft:undefined,beforeDelete:undefined,patches:undefined,patchNames:Object.fromEntries(Object.entries(s.patches||{}).map(([k,patches])=>[k,patches.map(p=>p.name)])),trees:undefined,reads:undefined,notes:undefined,
    changes:changed(s).map(n=>({name:n,added:s.base[n]===null,deleted:s.draft[n]===null}))}:null})
@@ -137,7 +143,10 @@ function load(s){
  }
  engine=s.mode==='chat'?new Conversation(s,write,caller,undefined,memory):new Pipeline(s,write,caller,memory)
  if(s.state==='running'){
-  s.state=s.asks.length?'ask':'paused';s.active=[];engine.mark('trio','Kesilen çalışma duraklatıldı.',s.mode==='chat'?null:{type:'progress'})
+  s.state=interrupted(s);s.active=[]
+  if(s.opinionPending)s.opinionError='Yanıt durduruldu.'
+  delete s.localPending;delete s.opinionPending
+  engine.mark('trio',s.state==='ready'?'Yerel kontrol durdu. Önceki taslak korundu.':'Kesilen çalışma duraklatıldı.',s.mode==='chat'?null:{type:'progress'})
  }else render()
 }
 async function handle({action:a,value:v}){
@@ -229,6 +238,7 @@ async function handle({action:a,value:v}){
    if(src.root)select(project(src.root,src.others))
    load(null);return
   }
+  if(a==='opinion'){allowed(v.reviewer);engine.act(a,v);return}
   if(a!=='pause'&&a!=='extend'){
    const next=a==='continue'?v.leader||engine.s.leader:engine.s.leader
    allowed(next)
@@ -239,6 +249,7 @@ async function handle({action:a,value:v}){
     }
    }
   }
+  if(a==='followup')demand(engine.s.limit-engine.s.calls>=(engine.s.allAgents?4:1),'İstek sınırına ulaşıldı. Devam için onayın gerekli.')
   if(a==='followup'&&(v?.compare===true||v?.web?.compare===true)){
    const src=engine.s.project.root?engine.s.project:picked
    demand(src?.root&&src.root===v.projectRoot,'Onayladığın proje klasörü seçilmedi.')
@@ -263,7 +274,8 @@ async function handle({action:a,value:v}){
  }
  if(a==='diff'){send({kind:'diff',name:v,patch:diff(engine.s,v)});return}
  const saveOnly=a==='answer'&&engine.s.state==='ask'&&(engine.s.error||engine.s.asks.length>1)
- if(!engine.s.demo&&!saveOnly&&!['pause','cancel','apply','undo','unstage'].includes(a)){
+ if(a==='reviewOnly'){allowed(v.reviewer);engine.act(a,v);return}
+ if(!engine.s.demo&&!saveOnly&&!['pause','cancel','apply','undo','unstage','mergeLocal','keepLocal'].includes(a)){
   const s=engine.s
   allowed((a==='continue'||a==='accept')&&v?.leader||s.phase==='review'&&a!=='replan'&&s.reviewer||s.leader)
   if(a==='accept')allowed(v.reviewer||independent(s,v,v.leader||s.leader))

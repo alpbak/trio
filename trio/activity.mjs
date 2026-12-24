@@ -26,8 +26,24 @@ export function reporter(notify,signal,slot,id){
 }
 
 // Only first-party model identifiers are accepted. Empty means the signed-in default.
+export const modelChoices={claude:['sonnet','opus','haiku'],codex:['gpt-6.3-astra','gpt-6.2-astra','gpt-6.2-sol','gpt-6.1-sol','gpt-6-luna'],grok:['grok-4.7','grok-4.6','grok-4.5']}
 export function preferences(agent,model='',effort=''){
- const choices={claude:['sonnet','opus','haiku'],codex:['gpt-6.3-astra','gpt-6.2-astra','gpt-6.2-sol','gpt-6.1-sol','gpt-6-luna'],grok:['grok-4.7','grok-4.6','grok-4.5']}
- demand((!model||choices[agent]?.includes(model))&&['','low','medium','high'].includes(effort),'Geçersiz model veya efor.')
+ demand((!model||modelChoices[agent]?.includes(model))&&['','low','medium','high'].includes(effort),'Geçersiz model veya efor.')
  return {model:model||'',effort}
+}
+
+// Only generated reply failures are eligible. Never retain or echo rejected text.
+export function repairOnce(s,slot,error,api,signal,reserved=0){
+ signal.throwIfAborted()
+ const {code}=error
+ if(!['EDIT_MATCH','REPLY_JSON','REPLY_FILTER'].includes(code))throw error
+ s.repairs??={}
+ const repair=code==='EDIT_MATCH'?{path:error.path,reason:error.reason,changeNumber:error.index+1}
+  :{reason:code==='REPLY_JSON'?'Return one complete, valid JSON object matching the requested schema.':'Remove credential-like values. Use safe references and never include secrets.'}
+ repair.attempted=!!s.repairs[slot]?.attempted||api
+ s.repairs[slot]=repair
+ if(repair.attempted||s.calls+reserved>=s.limit)throw error
+ repair.attempted=true
+ return code==='EDIT_MATCH'?'Düzenleme eşleşmedi. Bir kez düzeltiliyor • '+error.path:
+  code==='REPLY_JSON'?'Yanıt biçimi geçersiz. Bir kez düzeltiliyor.':'Hassas yanıt reddedildi. Bir kez düzeltiliyor.'
 }
