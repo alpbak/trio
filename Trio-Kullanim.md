@@ -6,7 +6,7 @@ Click **EN** beside the Trio logo to switch the interface, Mac menus and languag
 
 Open **Connections** to check sign-ins and review each provider’s extra spending settings before confirming them for this app session. Trio uses the subscription clients. **Try demo** runs a local example without contacting a model or writing to your project.
 
-- **Ask** sends a question to one chosen agent by default. Choose **Ask all three** to compare answers. Attach a folder for project questions. You can ask follow-ups or turn an excerpt into a plan.
+- **Ask** sends a question to one chosen agent by default. Choose **Ask all three** to compare answers. Attach a folder for project questions. Trio picks the files to send by searching names and contents on this Mac. Turkish questions also match common English code terms. You can ask follow-ups or turn an excerpt into a plan.
 - **Review website** opens a public page in a temporary Chrome session. Check the text and desktop and mobile captures before relying on the review. Claude and Codex receive screenshots and page data. Grok receives text and layout data. Enable **Compare with my project** to include relevant project files and memory.
 - **Project memory** lets you edit, pin or remove notes shared by the three agents for this folder. You can also disable automatic saving or memory use. Changes affect the next request. General chat and website-only reviews stay separate.
 - **Plan** requires a project folder. Open **Lead** to choose a connected leader and set a task count from 1 to 12, or let the leader decide. Connect the leader, assigned agents and final reviewer. The leader can take tasks. Trio suggests a reviewer without assigned edits whenever possible.
@@ -163,7 +163,7 @@ Her not en fazla 1.800 karakterdir. Proje başına 400 kişisel not ekleyebilirs
 1. **Yeni çalışma** ile açılan varsayılan sekme **Soru sor**. Genel bir soru için doğrudan yazabilirsin. Projen hakkında konuşmak için **Proje seç** ile klasörünü ekle. Seçili bir klasörü sorudan çıkarmak için **Kapsamı incele** yanındaki çarpıyı kullan.
 2. Claude, Codex veya Grok Build kartına tıkla. Üçüne sor kapalıyken yalnızca seçtiğin ajan yanıt verir. Diğer iki hesabın bağlı olması gerekmez.
 3. **Soruyu gönder** düğmesini veya ⌘ Enter kısayolunu kullan. Proje eklediysen hangi ajanla paylaşılacağını onayla. İlgili dosya adları ve metinleri o ajana gönderilir. Sohbet proje dosyalarını değiştiremez, görev dağıtamaz ve test başlatamaz.
-4. Yanıtta **İncelenen dosyalar** bölümünü açabilir, takip soruları sorabilir veya **Durdur** ile yanıtı kesebilirsin. **Geçmiş** bölümünden konuşmayı yeniden açabilirsin. Son mesajlar takip sorularına bağlam sağlar. Ajan bütün depoyu okumaz. İlgili dosyaları seçer ve en fazla iki ek okuma turu isteyebilir.
+4. Yanıtta **İncelenen dosyalar** bölümünü açabilir, takip soruları sorabilir veya **Durdur** ile yanıtı kesebilirsin. **Geçmiş** bölümünden konuşmayı yeniden açabilirsin. Son mesajlar takip sorularına bağlam sağlar. Ajan bütün depoyu okumaz. Trio ilgili dosyaları bu Mac’te adlarına ve içeriklerine bakarak seçer. Türkçe sorular yaygın İngilizce kod terimleriyle de eşleşir. Ajan gerekirse en fazla iki ek okuma turu isteyebilir.
 5. İstersen **Plana aktar** ile yeni bir taslak aç. Hedefi ve sohbetten taşınacak metni düzenle. Bu adım otomatik plan isteği göndermez. Asıl sohbet geçmişte kalır.
 
 > Bu projede iki ayrı uygulama var. İkisinin de giriş noktalarını incele. Hangi işleri yaptıklarını ve aralarındaki bağlantıyı dosya adlarıyla açıkla.

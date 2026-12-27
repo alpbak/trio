@@ -135,6 +135,18 @@ function readLocal(f,original){
  demand(!t.includes('\0')&&Buffer.from(t).equals(buf)&&!sensible(t,original),'İkili veri veya olası anahtar içeren dosya atlandı • '+path.basename(f))
  return t
 }
+// Text for local ranking only. It skips the secret filter, so never send, show or store it.
+export function peek(root,name){
+ try{
+  const f=locate(root,name)
+  if(!(stat(f)?.size<=180000))return null
+  const fd=fs.openSync(f,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW)
+  try{
+   const t=fs.readFileSync(fd,'utf8')
+   return t.includes('\0')?null:t
+  }finally{fs.closeSync(fd)}
+ }catch{return null}
+}
 // A saved session may predate the current filter. Leave its local snapshots
 // untouched and validate each version before using it in model context.
 export function checkedSource(name,value){
