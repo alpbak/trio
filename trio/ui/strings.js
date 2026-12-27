@@ -1,6 +1,9 @@
 'use strict'
 // Translate only Trio status strings. Never rewrite generated answers, project text or diffs.
 const notices={
+ "Geçersiz çalışma biçimi.":"Invalid session mode.",
+ "Plan için önce projeni bu sohbete ekle.":"Attach your project to this chat before planning.",
+ "Bu çalışma sohbete çevrilemez.":"This session cannot return to chat.",
  "Yerel kontrol sonucu korundu.":"Local check result retained.",
  "Yanıt biçimi geçersiz. Bir kez düzeltiliyor.":"Invalid reply format. Trying one repair.",
  "Hassas yanıt reddedildi. Bir kez düzeltiliyor.":"Sensitive reply rejected. Trying one repair.",

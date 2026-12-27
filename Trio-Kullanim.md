@@ -11,6 +11,13 @@ Open **Connections** to check sign-ins and review each provider’s extra spendi
 - **Project memory** lets you edit, pin or remove notes shared by the three agents for this folder. You can also disable automatic saving or memory use. Changes affect the next request. General chat and website-only reviews stay separate.
 - **Plan** requires a project folder. Open **Lead** to choose a connected leader and set a task count from 1 to 12, or let the leader decide. Connect the leader, assigned agents and final reviewer. The leader can take tasks. Trio suggests a reviewer without assigned edits whenever possible.
 
+### Added after 1.8
+
+- **Auto** is the default in the menu beside **Send**, which replaces the three tabs. Your chosen agent answers, proposes a plan for file changes, or asks when unsure, all in the same request. Choose **Ask**, **Review website** or **Plan** to set it yourself. Follow-ups have the same menu.
+- Correct a wrong choice with **Turn into plan** or **Just answer**. This uses another request. Plans need an attached project. Plans and file writes always need your approval.
+- Agents can ask multiple-choice questions in single-agent chats. The card shows the suggested option and why. **You decide** leaves it to the agent.
+- **Decisions made for you** lists choices agents report making without asking. Use **Change** to request a new plan. The list may be incomplete.
+
 ### What changed in 1.8
 
 - **Merge and recheck locally** updates a reviewed draft with compatible edits from disk. Choose a check to run offline in a temporary copy. This costs zero model requests and works at the request cap. A conflict or changed rename or deletion leaves the original draft intact. Use **Request changes** to resolve it. Review the diff and any failed checks before **Apply changes**. Undo restores the version on disk at merge time.
@@ -88,6 +95,15 @@ Trio logosunun yanındaki **EN** veya **TR** düğmesi arayüzü, Mac menülerin
 
 Trio 1.8’de **Soru sor** ile sohbet edebilir, **Web incele** ile bir sayfanın masaüstü ve mobil görünümlerini inceleyebilir veya **Plan hazırla** ile üç ajanı birlikte çalıştırabilirsin. Soru ve web incelemesi proje dosyalarını değiştirmez.
 
+## 1.8 sonrası eklenenler
+
+**Otomatik çalışma biçimi** varsayılan seçenektir. Üstteki üç sekmenin yerini **Gönder** düğmesinin yanındaki menü aldı. Seçtiğin ajan isteğini yanıtlar, dosya değişikliği gerekiyorsa plan önerir veya emin değilse sana sorar. Bu karar aynı istekte verilir. Belirli bir davranış istersen menüden **Soru sor**, **Web incele** veya **Plan hazırla** seç. Takip mesajlarında da aynı menü bulunur.
+
+- Trio isteğini yanlış anlarsa yanıtın altındaki **Plana çevir** veya planın üstündeki **Sadece yanıtla** ile düzelt. Bu işlem yeni bir istek kullanır. **Sohbete dön** yanıtlanmış bir sohbeti istek kullanmadan açar.
+- Plan önerisi için proje klasörü eklenmiş olmalı. Projeyle karşılaştırılmayan web incelemelerinde ve **Üçüne sor** yanıtlarında plan önerilmez. Plan ve dosya yazma onayları her zaman gerekir. Planı onayladığında ilgili dosyalar plandaki diğer ajanlarla paylaşılır.
+- Ajanlar tek ajanlı sohbette de seçenekli soru sorabilir. Önerilen seçenek ve gerekçesi kartta görünür. **Sen karar ver** seçimi ajana bırakır. Her soru genellikle bir ek istek kullanır.
+- **Senin yerine verilen kararlar** plan ve son inceleme ekranlarında ajanların sormadan yaptığı seçimleri listeler. **Değiştir** ile kararı düzeltip yeni plan isteyebilirsin. Listeyi ajanlar bildirir, eksik olabilir.
+
 ## 1.8 ile gelen yenilikler
 
 - **Birleştir ve yerelde denetle** diskteki uyumlu değişiklikleri incelenmiş taslağa ekler. Seçtiğin kontrol geçici kopyada çevrimdışı çalışır. Model isteği gönderilmez. İstek sınırında da kullanabilirsin. Çakışma varsa ya da silinecek veya taşınacak dosya değişmişse taslak korunur. **Düzeltme iste** ile çakışmayı çözebilirsin. Farkları ve kontrol sonucunu inceleyip **Değişiklikleri uygula** seçeneğini kullan. Geri alırsan dosyalar birleştirme anındaki sürüme döner.
@@ -160,17 +176,17 @@ Her not en fazla 1.800 karakterdir. Proje başına 400 kişisel not ekleyebilirs
 
 ## Soru sor
 
-1. **Yeni çalışma** ile açılan varsayılan sekme **Soru sor**. Genel bir soru için doğrudan yazabilirsin. Projen hakkında konuşmak için **Proje seç** ile klasörünü ekle. Seçili bir klasörü sorudan çıkarmak için **Kapsamı incele** yanındaki çarpıyı kullan.
+1. **Gönder** yanındaki menüden **Soru sor** seçeneğini kullan. Genel bir soru için doğrudan yazabilirsin. Projen hakkında konuşmak için **Proje seç** ile klasörünü ekle. Seçili bir klasörü sorudan çıkarmak için **Kapsamı incele** yanındaki çarpıyı kullan.
 2. Claude, Codex veya Grok Build kartına tıkla. Üçüne sor kapalıyken yalnızca seçtiğin ajan yanıt verir. Diğer iki hesabın bağlı olması gerekmez.
-3. **Soruyu gönder** düğmesini veya ⌘ Enter kısayolunu kullan. Proje eklediysen hangi ajanla paylaşılacağını onayla. İlgili dosya adları ve metinleri o ajana gönderilir. Sohbet proje dosyalarını değiştiremez, görev dağıtamaz ve test başlatamaz.
+3. **Soruyu gönder** düğmesini veya ⌘ Enter kısayolunu kullan. Proje eklediysen hangi ajanla paylaşılacağını onayla. İlgili dosya adları ve metinleri o ajana gönderilir. **Soru sor** seçiliyken sohbet plan öneremez, görev dağıtamaz ve test başlatamaz.
 4. Yanıtta **İncelenen dosyalar** bölümünü açabilir, takip soruları sorabilir veya **Durdur** ile yanıtı kesebilirsin. **Geçmiş** bölümünden konuşmayı yeniden açabilirsin. Son mesajlar takip sorularına bağlam sağlar. Ajan bütün depoyu okumaz. İlgili dosyaları seçer ve en fazla iki ek okuma turu isteyebilir.
-5. İstersen **Plana aktar** ile yeni bir taslak aç. Hedefi ve sohbetten taşınacak metni düzenle. Bu adım otomatik plan isteği göndermez. Asıl sohbet geçmişte kalır.
+5. Proje ekliyse **Plana çevir** aynı isteği plana dönüştürür. Projesiz bir sohbette **Plana aktar** ile yeni bir taslak açabilirsin. Hedefi ve sohbetten taşınacak metni düzenle. Bu adım otomatik plan isteği göndermez. Asıl sohbet geçmişte kalır.
 
 > Bu projede iki ayrı uygulama var. İkisinin de giriş noktalarını incele. Hangi işleri yaptıklarını ve aralarındaki bağlantıyı dosya adlarıyla açıkla.
 
 ## Web incele
 
-**Soru sor** alanına bir bağlantı yapıştırıp neye bakılmasını istediğini yazabilirsin. İstersen **Web incele** sekmesine geç, adresi gir ve inceleme için bir ajan seç. Tek başına adres vermen de yeterli.
+**Soru sor** alanına bir bağlantı yapıştırıp neye bakılmasını istediğini yazabilirsin. İstersen menüden **Web incele** seçeneğini kullan, adresi gir ve inceleme için bir ajan seç. Tek başına adres vermen de yeterli.
 
 > https://example.com sayfasına bak. İlk ekranda ne anlatılıyor? Mobilde gezinmek kolay mı?
 
@@ -188,7 +204,7 @@ Her not en fazla 1.800 karakterdir. Proje başına 400 kişisel not ekleyebilirs
 
 ## Plan hazırla
 
-1. **Plan hazırla** sekmesine geç. Koordinatör, inceleyen ve görev verdiğin ajanlar bağlı olmalı.
+1. Menüden **Plan hazırla** seçeneğini kullan. Koordinatör, inceleyen ve görev verdiğin ajanlar bağlı olmalı.
 2. **Proje seç** ile projenin kök klasörünü veya ilgili alt klasörü aç. **Kapsamı incele** ile dosyaları gör. Git projelerinde takip edilmeyen dosyalar başlangıçta dışarıda kalır. Yeni bir Git projesinde henüz eklenmemiş dosyalar varsa bu ekrandaki seçeneği aç.
 3. Hedefi yaz. **Claude yönetsin** düğmesinden koordinatörünü seç. Görev sayısını 1 ile 12 arasında belirle veya koordinatöre bırak. Koordinatör de görev alabilir. Varsayılan ayar önemli kararlarda soru sorulmasını ister. Tasarım ve mimariye daha sık müdahale etmek için **Her kararı sor** seçeneğini aç.
 4. **Planı hazırla** ile öneriyi al. Görev ekle, kaldır veya sırasını değiştir. Koordinatörü, görevleri ve ajanları düzenle. **Dosya seç** ile ara veya yeni dosyalar dahil proje köküne göre her satıra bir yol yaz. Görev başına en fazla 20 yol ekleyebilirsin. Boş liste yalnızca incelemeye izin verir.

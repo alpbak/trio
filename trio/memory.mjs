@@ -41,7 +41,7 @@ function remember(db,key,kind,text,when,session='',author='Trio'){
 }
 function chatNote(db,s,i,summary,legacy=false,category){
  const m=s.messages[i],prev=s.messages[i-1]
- if(!m||m.who==='you'||prev?.who!=='you'||(m.website&&!m.compared))return
+ if(!m||m.who==='you'||m.kind==='ask'||prev?.who!=='you'||(m.website&&!m.compared))return
  // A conversation may have started without any project and attached one only for a comparison.
  if(legacy&&!m.compared&&!m.included?.length&&!m.sources?.length)return
  const web=!!m.compared&&!!m.website
