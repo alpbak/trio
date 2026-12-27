@@ -1,7 +1,7 @@
 import {modelChoices} from './activity.mjs'
 import {cleanInterrupted} from './worktrees.mjs'
 import {ProjectMemory,memoryProject} from './memory.mjs'
-import {newChat,Conversation} from './conversation.mjs'
+import {newChat,toChat,canAnswer,Conversation} from './conversation.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
@@ -63,7 +63,7 @@ function interrupted(s){
 function summary(s){
  const name=s.site?new URL(s.site.url).hostname:s.project.name
  return {root:s.project?.root,mode:s.mode,id:s.id,time:s.time,name,prompt:s.prompt.slice(0,70),state:s.state,
-  search:searchForms(name+'\n'+s.prompt),quota:Object.values(s.issues||{}).some(x=>x.quota)}
+  search:searchForms([name,s.prompt,s.messages?.[0]?.text||''].join('\n')),quota:Object.values(s.issues||{}).some(x=>x.quota)}
 }
 for(const file of fs.readdirSync(dir)){
  if(/^[0-9a-f-]{36}\.json$/.test(file)){
@@ -102,7 +102,7 @@ function render(){
  const s=engine?.s
  send({kind:'state',lang,accounts,modelChoices,hybrid:hybrid.status(activeProject()?.root||'',s?.id),checked,syncing,login:auth?.id||null,locked,
   memory:memoryView(activeProject()),recent:[...catalog.values()].sort((a,b)=>b.time-a.time).slice(0,80).map(({root,search,...info})=>info),project:describe(picked)||null,
-  run:s?{...s,conflicts:Object.keys(s.conflicts||{}),unavailable:Object.keys(s.conflicts||{}).filter(n=>s.conflicts[n].unavailable),sharedFailure:undefined,previousReview:undefined,project:describe(s.project),base:undefined,draft:undefined,beforeDelete:undefined,patches:undefined,patchNames:Object.fromEntries(Object.entries(s.patches||{}).map(([k,patches])=>[k,patches.map(p=>p.name)])),trees:undefined,reads:undefined,notes:undefined,
+  run:s?{...s,chat:undefined,canAnswer:canAnswer(s),conflicts:Object.keys(s.conflicts||{}),unavailable:Object.keys(s.conflicts||{}).filter(n=>s.conflicts[n].unavailable),sharedFailure:undefined,previousReview:undefined,project:describe(s.project),base:undefined,draft:undefined,beforeDelete:undefined,patches:undefined,patchNames:Object.fromEntries(Object.entries(s.patches||{}).map(([k,patches])=>[k,patches.map(p=>p.name)])),trees:undefined,reads:undefined,notes:undefined,
    changes:changed(s).map(n=>({name:n,added:s.base[n]===null,deleted:s.draft[n]===null}))}:null})
 }
 async function refresh(){
@@ -117,12 +117,7 @@ function allowed(agent){
  demand(!syncing&&!auth&&(agent?[agent]:Object.keys(names)).every(id=>accounts[id]?.ok),agent?'Seçili hesabı bağla ve durumunu yenile.':'Önce üç hesabı da bağla ve durumlarını yenile.')
 }
 const idle=()=>demand(engine?.s.state!=='running'&&!locked,'Önce çalışan görevi duraklat.')
-function load(s){
- engine?.halt()
- if(!s){engine=null;render();return}
- openMemory(s.project)
- prepare(s)
- cleanInterrupted(s)
+function attach(s){
  const caller=(agent,prompt,signal,images,progress,slot,api)=>{
   const pref=s.plan?.tasks?.[slot]||{}
   const update=(stage,data)=>{
@@ -141,7 +136,27 @@ function load(s){
   demand(checked&&engine?.s===s&&!s.allAgents,'API_EXPIRED')
   return hybrid.call(s,slot,agent,prompt,signal,images,update,pref.effort||'medium')
  }
- engine=s.mode==='chat'?new Conversation(s,write,caller,undefined,memory):new Pipeline(s,write,caller,memory)
+ engine=s.mode==='chat'?new Conversation(s,write,caller,undefined,memory,start=>{
+  attach(s)
+  if(start)engine.start()
+  else engine.mark('trio','Plan hazır. Görevleri ve dosyaları değiştirebilirsin.',{type:'progress'})
+ }):new Pipeline(s,write,caller,memory)
+}
+// Re-read the folder before planning. A changed list needs a fresh look at the scope.
+function rescan(s){
+ const src=s.project
+ demand(src.root,'Plan için önce projeni bu sohbete ekle.')
+ const now=project(src.root,src.others),same=now.files.join('\n')===src.files.join('\n')
+ s.project=now
+ if(!same){render();throw Error('Dosya listesi değişti. Yeni kapsamı kontrol edip tekrar başlat.')}
+}
+function load(s){
+ engine?.halt()
+ if(!s){engine=null;render();return}
+ openMemory(s.project)
+ prepare(s)
+ cleanInterrupted(s)
+ attach(s)
  if(s.state==='running'){
   s.state=interrupted(s);s.active=[]
   if(s.opinionPending)s.opinionError='Yanıt durduruldu.'
@@ -227,7 +242,7 @@ async function handle({action:a,value:v}){
   const include=!chat||!v.web||v.web.compare===true
   const now=include&&picked?project(picked.root,picked.others):null
   if(now&&now.files.join('\n')!==picked.files.join('\n')){picked=now;render();throw Error('Dosya listesi değişti. Yeni kapsamı kontrol edip tekrar başlat.')}
-  load(chat?newChat(now,v.prompt,v.leader,v.web,v.allAgents):newRun(now,v.prompt,{leader:v.leader,strict:v.strict,taskCount:v.taskCount}))
+  load(chat?newChat(now,v.prompt,v.leader,v.web,v.allAgents,{route:v.mode||'chat',strict:v.strict,taskCount:v.taskCount}):newRun(now,v.prompt,{leader:v.leader,strict:v.strict,taskCount:v.taskCount}))
   engine.start(v.apiOnce===true?(chat?'chat':'plan'):null);return
  }
  demand(engine,'Çalışma seçilmedi.')
@@ -239,6 +254,9 @@ async function handle({action:a,value:v}){
    load(null);return
   }
   if(a==='opinion'){allowed(v.reviewer);engine.act(a,v);return}
+  if(a==='toPlan'||a==='followup'&&v?.mode==='plan'){
+   idle();allowed(engine.s.leader);rescan(engine.s);engine.act(a,v);return
+  }
   if(a!=='pause'&&a!=='extend'){
    const next=a==='continue'?v.leader||engine.s.leader:engine.s.leader
    allowed(next)
@@ -262,6 +280,16 @@ async function handle({action:a,value:v}){
    engine.s.project=fresh
   }
   engine.act(a,v);return
+ }
+ if(a==='justAnswer'){
+  idle()
+  const s=engine.s
+  demand(canAnswer(s)&&s.id===v,'Bu çalışma sohbete çevrilemez.')
+  if(s.messages.at(-1).who==='you')allowed(s.chat.allAgents?null:s.leader)
+  const waiting=toChat(s)
+  attach(s)
+  if(waiting)engine.start();else write()
+  return
  }
  if(a==='conflict'){
   demand(typeof v==='string','Dosya taslakta yok.')

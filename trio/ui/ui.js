@@ -31,7 +31,8 @@ const ids=['claude','codex','grok'],name={claude:'Claude',codex:'Codex',grok:'Gr
 const avatar=(id,mini=false)=>`<span class="avatar ${id} ${mini?'mini':''}">${icon(id)}</span>`
 const mark=`<svg class="logo" viewBox="0 0 50 50"><g fill="none" stroke="currentColor" stroke-width="6.2"><ellipse cx="25" cy="16" rx="10" ry="12"/><ellipse cx="17" cy="30" rx="10" ry="12" transform="rotate(120 17 30)"/><ellipse cx="33" cy="30" rx="10" ry="12" transform="rotate(-120 33 30)"/></g></svg>`
 const motif=`<svg class="motif" viewBox="0 0 186 118" fill="none" aria-hidden="true">${[[-25,48,'#d68351'],[0,90,'#267459'],[25,132,'#738cc2']].map(([a,x,c])=>`<g transform="rotate(${a} ${x} 59)" stroke="${c}">${Array.from({length:8},(_,i)=>`<ellipse cx="${x}" cy="59" rx="${32-i*1.6}" ry="${53-i*1.4}" transform="rotate(${i*3.8} ${x} 59)" stroke-width="1.15"/>`).join('')}</g>`).join('')}</svg>`
-let mode='chat'
+let mode='auto'
+const followModes=new Map()
 const chatDrafts=new Map()
 const stateLabels=()=>({answered:L("Sohbet","Chat"),running:L("Çalışıyor","Running"),paused:L("Duraklatıldı","Paused"),approve:L("Plan onayı","Awaiting approval"),ask:L("Yanıt bekliyor","Awaiting your input"),error:L("Durduruldu","Stopped"),ready:L("İnceleme","Review"),applied:L("Uygulandı","Applied"),undone:L("Geri alındı","Undone"),cancelled:L("İptal edildi","Cancelled")})
 let S={accounts:{},recent:[]},leader='claude',strict=false,modal='',timer,confirmFn,prompt='',note='',answer='',lastKey='',editing=null
@@ -69,20 +70,20 @@ function sidebar(){
 }
 
 function home(){
- const p=S.project,web=mode==='web',chat=mode!=='plan'
+ const p=S.project,web=mode==='web',auto=mode==='auto',chat=mode!=='plan'
  const roles=chat?{claude:L("Soru yanıtlayabilir","Available for questions"),codex:L("Soru yanıtlayabilir","Available for questions"),grok:L("Soru yanıtlayabilir","Available for questions")}:{claude:L("Kod ve test","Code and tests"),codex:L("Kod ve test","Code and tests"),grok:L("Arayüz ve kod","UI and code")}
  roles[leader]=chat?L("Yanıtlayacak","Selected respondent"):L("Plan ve inceleme","Planning and review")
- const tabs=`<div class="modes" role="group" aria-label="${L("Çalışma biçimi","Session mode")}">${[['chat',L("Soru sor","Ask"),'chat'],['web',L("Web incele","Review website"),'globe'],['plan',L("Plan hazırla","Plan"),'branch']].map(([k,text,ic])=>`<button data-a="mode" data-v="${k}" aria-pressed="${mode===k}">${icon(ic)}${text}</button>`).join('')}</div>`
- const subtitle=chat&&allAgents?L('Üç bağımsız yanıt al. Seçtiğin ajan ortak noktaları ve farkları özetlesin.','Get three independent answers. Your selected agent compares them.'):web?L("Bir bağlantı ekle. Masaüstü ve mobil görünümü birlikte incele.","Enter a link to compare the desktop and mobile views."):chat?L("Sorunu seçtiğin ajan yanıtlar. Proje dosyaların değişmez.","Your chosen agent answers. Project files stay unchanged."):L("Hedefini yaz. Ekibin bir plan hazırlasın, son kararı sen ver.","Describe your goal. Review the plan before the team starts.")
+ const askLevel=btn('settings',strict?L("Her kararı sor","Ask every time"):L("Önemli kararları sor","Ask on key decisions"),'smallBtn','chat')
+ const subtitle=chat&&allAgents?L('Üç bağımsız yanıt al. Seçtiğin ajan ortak noktaları ve farkları özetlesin.','Get three independent answers. Your selected agent compares them.'):auto?L('Yaz, ne yapılacağına Trio karar versin. Sorunu yanıtlar, değişiklik için plan hazırlar, emin değilse sana sorar.','Write what you need. Trio answers questions, plans changes and asks you when it is unsure.'):web?L("Bir bağlantı ekle. Masaüstü ve mobil görünümü birlikte incele.","Enter a link to compare the desktop and mobile views."):chat?L("Sorunu seçtiğin ajan yanıtlar. Proje dosyaların değişmez.","Your chosen agent answers. Project files stay unchanged."):L("Hedefini yaz. Ekibin bir plan hazırlasın, son kararı sen ver.","Describe your goal. Review the plan before the team starts.")
  const webInput=web?`<div class="webUrl">${icon('globe')}<input id="siteURL" type="url" maxlength="3072" placeholder="${L("https://ornek.com","https://example.com")}" value="${esc(webUrl)}" spellcheck="false" aria-label="${L("Site adresi","Website address")}"></div>`:''
  const webCheck=web?`<label class="check webCheck"><input id="webCompare" type="checkbox" ${webCompare?'checked':''}>${L("Projemle karşılaştır","Compare with my project")}</label>`:''
- const controls=chat?`<label class="inline responder">${avatar(leader,true)}${agentSelect(leader,'respondent')}</label><label class="check askAll"><input id="askAll" type="checkbox" ${allAgents?'checked':''}>${L("Üçüne sor","Ask all three")}</label>`:`<div class="row">${btn('settings',L(name[leader]+' yönetsin ','Lead · '+name[leader]+' ')+(taskCount?' · '+taskCount+' ':'')+icon('down'),'smallBtn','settings')}${btn('settings',strict?L("Her kararı sor","Ask every time"):L("Önemli kararları sor","Ask on key decisions"),'smallBtn','chat')}</div>`
+ const controls=chat?`<label class="inline responder">${avatar(leader,true)}${agentSelect(leader,'respondent')}</label><label class="check askAll"><input id="askAll" type="checkbox" ${allAgents?'checked':''}>${L("Üçüne sor","Ask all three")}</label>${auto&&p&&!allAgents?askLevel:''}`:`<div class="row">${btn('settings',L(name[leader]+' yönetsin ','Lead · '+name[leader]+' ')+(taskCount?' · '+taskCount+' ':'')+icon('down'),'smallBtn','settings')}${askLevel}</div>`
  const scope=p?`<div class="inline">${btn('files',esc(p.count)+L(" kaynak dosyası · Kapsamı incele"," source files · Review scope"),'sm ghost','file')}${chat?L("<button class=\"sm ghost\" aria-label=\"Projeyi ayır\" title=\"Projeyi sohbetten ayır\" data-a=\"detach\">","<button class=\"sm ghost\" aria-label=\"Detach project\" title=\"Detach project\" data-a=\"detach\">")+icon('close')+'</button>':''}</div>`:btn('choose',chat?L("Proje ekle · İsteğe bağlı","Attach project · Optional"):L("Proje klasörünü seç","Choose project folder"),'sm ghost','folder')
- $('home').innerHTML=`<div class="hero"><div><h1>${web?L("Hangi <em>siteye bakalım?</em>","Which <em>site should we review?</em>"):chat?L("Ne <em>merak ediyorsun?</em>","What are you <em>curious about?</em>"):L("Ne <em>geliştirelim?</em>","What should <em>we build?</em>")}</h1><p>${subtitle}</p></div>${motif}</div>
- <div class="composer mainInput ${web?'webInput':''}">${tabs}${webInput}<textarea id="prompt" maxlength="12000" rows="3" aria-label="${chat?L("Sorun","Question"):L("Proje hedefi","Project goal")}" placeholder="${web?L("İsteğe bağlı · Neye dikkat edelim? Örneğin, mobil menü ve kayıt akışı…","Optional · What should we focus on? For example, the mobile menu…"):chat?(p?L("Bu iki uygulama ne yapıyor? Birbirlerine nasıl bağlanıyorlar?","What do these two apps do? How are they connected?"):L("Bir soru yaz veya projen hakkında konuşmak için klasör seç…","Ask a question or choose a project folder…")):L("Örneğin, üyelik ekranına şifremi unuttum akışı ekle ve testlerini yaz…","For example, add a password reset flow and tests…")}">${esc(prompt)}</textarea>
- <div class="between toolbar"><div class="row">${controls}${webCheck}</div>${btn('start',(web?L("Siteyi incele ","Review site "):chat?L("Soruyu gönder ","Ask question "):L("Planı hazırla ","Create plan "))+icon('arrow'),'primary')}</div></div>
+ $('home').innerHTML=`<div class="hero"><div><h1>${web?L("Hangi <em>siteye bakalım?</em>","Which <em>site should we review?</em>"):auto?L('Ne <em>yapalım?</em>','What do <em>you need?</em>'):chat?L("Ne <em>merak ediyorsun?</em>","What are you <em>curious about?</em>"):L("Ne <em>geliştirelim?</em>","What should <em>we build?</em>")}</h1><p>${subtitle}</p></div>${motif}</div>
+ <div class="composer mainInput ${web?'webInput':''}">${webInput}<textarea id="prompt" maxlength="12000" rows="3" aria-label="${auto?L('İsteğin','Your request'):chat?L("Sorun","Question"):L("Proje hedefi","Project goal")}" placeholder="${web?L("İsteğe bağlı · Neye dikkat edelim? Örneğin, mobil menü ve kayıt akışı…","Optional · What should we focus on? For example, the mobile menu…"):auto?(p?L('Bir soru sor veya neyi değiştirmek istediğini yaz…','Ask a question or describe a change…'):L('Bir soru yaz. Değişiklik istiyorsan önce proje klasörünü ekle…','Ask a question. To change files, attach your project folder first…')):chat?(p?L("Bu iki uygulama ne yapıyor? Birbirlerine nasıl bağlanıyorlar?","What do these two apps do? How are they connected?"):L("Bir soru yaz veya projen hakkında konuşmak için klasör seç…","Ask a question or choose a project folder…")):L("Örneğin, üyelik ekranına şifremi unuttum akışı ekle ve testlerini yaz…","For example, add a password reset flow and tests…")}">${esc(prompt)}</textarea>
+ <div class="between toolbar"><div class="row">${controls}${webCheck}</div><div class="inline sendGroup">${modeSelect('route',mode,['auto','chat','web','plan'])}${btn('start',(auto?L('Gönder ','Send '):web?L("Siteyi incele ","Review site "):chat?L("Soruyu gönder ","Ask question "):L("Planı hazırla ","Create plan "))+icon('arrow'),'primary')}</div></div></div>
  <div class="between below">${scope}${isPanel()?'':apiShortcut()}
- <span class="sub inline">${icon(chat?'lock':'check')} ${isPanel()?L('Salt okunur · 3 yanıt + karşılaştırma','Read-only · 3 replies + comparison'):web?(leader==='grok'?L("Metin ve ölçümler","Text and layout metrics"):L("Ekran görüntüleri ve metin","Screenshots and text")):chat?L("Salt okunur · Tek ajan","Read-only · One agent"):L("Yazmadan önce onayını ister","Asks before writing")}</span></div>
+ <span class="sub inline">${icon(chat&&(!auto||isPanel())?'lock':'check')} ${isPanel()?L('Salt okunur · 3 yanıt + karşılaştırma','Read-only · 3 replies + comparison'):web?(leader==='grok'?L("Metin ve ölçümler","Text and layout metrics"):L("Ekran görüntüleri ve metin","Screenshots and text")):auto?L('Dosyalara yazmadan önce onayını ister','Asks before writing files'):chat?L("Salt okunur · Tek ajan","Read-only · One agent"):L("Yazmadan önce onayını ister","Asks before writing")}</span></div>
  <div class="agents"><div class="between"><h2>${L("Ekibin","Your team")}</h2>${btn('accounts',L("Bağlantıları yönet ","Manage connections ")+icon('small'),'sm ghost')}</div>
  <div class="cards">${ids.map(id=>`<button class="card ${chat&&id===leader?'responding':''}" data-a="${chat?'respondent':'accounts'}" data-v="${id}" ${chat?'aria-pressed="'+(leader===id)+'"':''}><div class="inline">${avatar(id)}<div><strong>${name[id]}</strong><span class="sub">${chat&&id!==leader?(S.accounts[id]?.ok?L("Yanıtlayan olarak seç","Select to answer"):L("Bağlantıyı yönet","Manage connection")):roles[id]}</span></div></div>${badge(id)}</button>`).join('')}</div></div>
  <div class="sample">${L("Planlama akışını dene.","Explore the planning workflow.")} ${btn('demo',L("Prova başlat","Try demo"),'sm','play')}</div>`
@@ -93,31 +94,41 @@ function readable(text){
   return part.replace(/\x60([^\n\x60]+)\x60/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>')
  }).join('')
 }
+const modeNames=()=>({auto:L('Otomatik','Auto'),chat:L('Soru sor','Ask'),web:L('Web incele','Review website'),plan:L('Plan hazırla','Plan')})
+const modeSelect=(id,value,list,off=[])=>`<select id="${id}" class="modeSelect" aria-label="${L('Çalışma biçimi','Session mode')}" title="${L('Çalışma biçimi','Session mode')}">${list.map(k=>`<option value="${k}" ${k===value?'selected':''} ${off.includes(k)?'disabled':''}>${modeNames()[k]}</option>`).join('')}</select>`
+const canPlan=s=>!!s.project?.root&&(s.webStart==null||s.webCompare)
+const followMode=s=>followModes.get(s.id)||(s.allAgents?'chat':s.route||'auto')
 function chatScreen(s){
- const waiting=s.state==='running',didAnswer=s.state==='answered'
+ const waiting=s.state==='running',didAnswer=s.state==='answered',asking=s.state==='ask'&&s.asks?.length>0
  const newMessage=lastKey!==s.id+'-'+s.messages.length+'-'+s.state
  const focus=document.activeElement?.id==='follow',pos=$('follow')?.selectionStart
+ if(newMessage)answer=''
+ const answering=document.activeElement?.id==='answer',caret=$('answer')?.selectionStart
  lastKey=s.id+'-'+s.messages.length+'-'+s.state
  const list=s.messages.map((m,i)=>{
   if(m.who==='you')return `<div class="userBubble wrap">${esc(m.text)}${m.page&&!m.text.includes(m.page)?'<small class="pageUrl">'+esc(m.page)+'</small>':''}</div>${s.site&&s.webStart===i?webPanel(s):''}`
+  if(m.kind==='ask')return asking&&i===s.messages.length-1?'':`<article class="response"><div class="inline">${avatar(m.who,true)}<b>${name[m.who]} ${L('sordu','asked')}</b></div><div class="wrap reply">${esc(m.text)}</div></article>`
   const sources=m.sources||[],inc=m.included||[]
   return `<article class="response"><div class="inline">${avatar(m.who,true)}<b>${m.api?esc(m.api)+' · API':name[m.who]}${m.comparison?L(' · Karşılaştırma',' · Comparison'):''}</b><span class="spacer"></span>${btn('copyAnswer',L('Kopyala','Copy'),'sm ghost','',i)}</div>${m.comparison?compareCard(m,i):`<div class="wrap reply">${readable(m.text)}</div>`}
   ${inc.length?`<details class="refs"><summary>${L("İncelenen dosyalar ·","Files reviewed ·")} ${inc.length}</summary>${inc.map(p=>`<div class="inline">${icon('file')}<code>${esc(p)}</code>${sources.includes(p)?L("<small>Kaynak</small>","<small>Source</small>"):''}</div>`).join('')}</details>`:''}</article>`
  }).join('')
  const retry=s.state==='error'||s.state==='paused'
  const latest=[...s.messages].reverse().find(m=>m.who!=='you')
- $('run').innerHTML=`<div class="between chatHeader"><div class="inline"><span class="eyebrow">${L("Sohbet","Chat")}</span><span class="pill">${icon('lock')} ${L("Salt okunur","Read-only")}</span></div>
- <div class="inline"><small>${s.calls} / ${s.limit} ${L("istek","requests")}</small>${!waiting&&latest?btn('toPlan',L("Plana aktar","Turn into plan"),'outline sm','branch'):''}</div></div>
+ $('run').innerHTML=`<div class="between chatHeader"><div class="inline"><span class="eyebrow">${L("Sohbet","Chat")}</span><span class="pill">${icon('lock')} ${L('Dosyalar değişmez','Files unchanged')}</span></div>
+ <div class="inline"><small>${s.calls} / ${s.limit} ${L("istek","requests")}</small>${!waiting&&latest&&!canPlan(s)?btn('exportPlan',L("Plana aktar","Turn into plan"),'outline sm','branch'):''}</div></div>
  <div class="conversation">${list}${s.allAgents&&retry?panelReplies(Object.values(s.panelAnswers||{}),'live'):''}${usageLine(s)}
  ${waiting?`<div class="between waitLine"><span class="inline"><span class="loading"></span>${name[s.opinionPending||s.leader]} · ${esc(localMessage(s.statusText))}</span>${btn('pause',L("Durdur","Stop"),'outline','stop')}</div>`:''}
+ ${asking?question(s):''}
+ ${didAnswer&&canPlan(s)?`<div class="inline turnInto">${btn('toPlan',L('Plana çevir','Turn into plan'),'outline sm','branch')}<span class="sub">${L('Aynı istek için değişiklik planı hazırlanır.','Prepares a change plan for the same request.')}</span></div>`:''}
  ${retry?resumeBox(s):''}
  ${didAnswer&&needsExtension(s)?btn('extend',L('6 istek ekle','Add 6 requests'),'outline sm','add'):''}</div>
- ${!waiting?`<div class="composer chatInput"><textarea id="follow" rows="2" maxlength="12000" aria-label="${L("Takip sorusu","Follow-up")}" placeholder="${didAnswer?L("Bir takip sorusu yaz…","Ask a follow-up…"):L("Başka bir soru yaz…","Ask another question…")}">${esc(chatDrafts.get(s.id)||'')}</textarea>
- <div class="between"><span class="inline sub">${avatar(s.leader,true)} ${s.allAgents?L('Üçüne sor','Ask all three'):name[s.leader]} · ${s.webStart!=null?(s.webCompare?L("Proje karşılaştırması","Project comparison"):L("Web incelemesi","Website review")):s.project.root?L("Proje sohbeti","Project chat"):L("Genel sohbet","General chat")}</span>${btn('followup',L("Gönder ","Send ")+icon('up'),'primary')}</div></div>`:''}`
+ ${!waiting&&!asking?`<div class="composer chatInput"><textarea id="follow" rows="2" maxlength="12000" aria-label="${L("Takip sorusu","Follow-up")}" placeholder="${didAnswer?L("Bir takip sorusu yaz…","Ask a follow-up…"):L("Başka bir soru yaz…","Ask another question…")}">${esc(chatDrafts.get(s.id)||'')}</textarea>
+ <div class="between"><span class="inline sub">${avatar(s.leader,true)} ${s.allAgents?L('Üçüne sor','Ask all three'):name[s.leader]} · ${s.webStart!=null?(s.webCompare?L("Proje karşılaştırması","Project comparison"):L("Web incelemesi","Website review")):s.project.root?L("Proje sohbeti","Project chat"):L("Genel sohbet","General chat")}</span><span class="inline sendGroup">${modeSelect('followRoute',followMode(s),s.allAgents?['chat','plan']:['auto','chat','plan'],canPlan(s)?[]:['plan'])}${btn('followup',L("Gönder ","Send ")+icon('up'),'primary')}</span></div></div>`:''}`
  if(newMessage){
   const last=Array.from($('run').querySelectorAll('.response')).at(-1)||$('run').querySelector('.conversation').lastElementChild
   $('scroll').scrollTop=didAnswer&&s.site&&s.webStart===s.messages.length-2?Math.max(0,$('run').querySelector('.webCard').getBoundingClientRect().top-$('scroll').getBoundingClientRect().top+$('scroll').scrollTop-165):didAnswer?Math.max(0,last.getBoundingClientRect().top-$('scroll').getBoundingClientRect().top+$('scroll').scrollTop-120):$('scroll').scrollHeight
  }
+ if(answering&&$('answer')&&!newMessage){$('answer').focus({preventScroll:true});$('answer').setSelectionRange(caret,caret)}
  if(focus&&$('follow')){$('follow').focus({preventScroll:true});$('follow').setSelectionRange(pos,pos)}
 }
 function planDraft(s){
@@ -143,6 +154,7 @@ function help(){
  show('help',L("Trio nasıl çalışır?","How Trio works"),`<div class="stack">
  <h3>${L("Proje hafızası","Project memory")}</h3><p>${L("Sol menüden proje notlarına ulaş. Her klasörün hafızası ayrıdır. Kullanım açıkken her ajan sabit ve ilgili notları görür. Otomatik kayıt proje sohbetlerini, karşılaştırmaları, kararlarını ve çalışmanın son durumunu saklar. İlk açılışta projeye bağlı eski çalışmalardan da notlar çıkarılır. Bunlar kısa özetlerdir ve hatalı olabilir.","Each folder has its own memory. Active agents receive pinned and relevant notes. Auto-save summarizes project chats, comparisons, decisions and status. It also imports eligible older sessions once. Review summaries for accuracy.")}</p>
  <p>${L("Not ekleyebilir, düzenleyebilir, sabitleyebilir ve silebilirsin. Otomatik kaydı kapatarak yalnız kendi eklediğin yeni notları saklayabilirsin. Hafızayı kullan seçeneği kapalıyken notlar ajanlara iletilmez. Bir notu silmek eski sohbeti veya gönderilmiş bir isteği silmez. Yeni çalışma açtığında son proje seçili kalır. Klasörü çarpıyla ayırabilirsin.","Add, edit, pin or delete notes. Turn off auto-save to add notes manually. Turn off memory to exclude notes from requests. Removing a note does not delete chat history or recall previous requests. Detach a folder using the cross next to scope.")}</p>
+ <h3>${L('Çalışma biçimi','Session mode')}</h3><p>${L('Gönder düğmesinin yanındaki menü Otomatik ile başlar. Seçtiğin ajan isteğini yanıtlar, değişiklik için plan önerir veya emin değilse sana sorar. Belirli bir davranış istersen menüden Soru sor, Web incele veya Plan hazırla seçeneğini kullan. Yanlış anlarsa Plana çevir veya Sadece yanıtla ile düzelt. Dosya değişikliği için plan ve uygulama onayın her zaman gerekir.','The menu beside Send starts on Auto. Your chosen agent answers, proposes a plan for changes, or asks when unsure. Choose Ask, Review website or Plan to set it yourself. Use Turn into plan or Just answer to correct a choice. Plans and file changes always need your approval.')}</p>
  <h3>${L("Soru sor","Ask")}</h3><p>${L("Bir ajan seç veya Üçüne sor seçeneğiyle üç bağımsız yanıt al. Seçtiğin ajan isimleri görmeden yanıtları karşılaştırır. İstersen başka bir ajandan ikinci görüş alabilirsin. Bu seçenek her soru için normalde dört abonelik isteği kullanır. Klasör eklersen ilgili içerikler yanıt veren ajanlarla paylaşılır. Plana aktar ile düzenlenebilir bir hedef hazırlayabilirsin.","Choose one agent or use Ask all three for independent replies. Answers are shuffled and labeled A, B and C for comparison. Ask a different agent for an optional second opinion. This normally uses four subscription requests for each question. Attach a folder to share relevant files with the responding agents. Turn the chat into an editable plan when ready.")}</p>
  <h3>${L("Web incele","Review website")}</h3><p>${L("Bir adres yaz veya Soru sor alanına bağlantıyı yapıştır. Onay verdiğinde Chrome, herkese açık tek sayfayı geçici bir oturumda açar. İlk masaüstü ve mobil görüntülerini büyütebilirsin. Claude ve Codex görüntüleri, metni ve düzen ölçümlerini alır. Grok metin ve ölçümleri alır. Ekran görüntüleri ve özetler yerel geçmişe kaydedilir. Takip soruları son görünümü kullanır. Sayfayı tekrar açmak için Yeniden incele seçeneğine tıkla.","Paste a link in Ask or enter a website address. After confirmation, Chrome opens a public page in a temporary session. Claude and Codex receive both first-view screenshots, text and layout metrics. Grok receives text and metrics. Follow-ups use the last capture until refreshed.")}</p><p>${L("Projemle karşılaştır seçeneği ilgili kaynakları seçtiğin ajanlarla paylaşır. Yerel uygulama çalıştırılmaz. Chrome projene erişmez. Bazı kaynaklar ve oturum gerektiren sayfalar yüklenmeyebilir.","Comparing with a project shares relevant files with your chosen agents. The local app is not launched. Some resources or sites requiring login may be unavailable.")}</p>
  <h3>${L("01 &nbsp; Bir proje seç","01 &nbsp; Choose a project")}</h3><p>${L("Git projelerinde varsayılan olarak takip edilen metin dosyaları listelenir. İstersen takip edilmeyen dosyaları da ekleyebilirsin. Diğer klasörlerde desteklenen kaynak dosyaları taranır.","Git projects include tracked text files by default. You can choose to include untracked files. Other folders use supported source files.")}</p>
@@ -167,9 +179,10 @@ function fileList(list){
 function question(s){
  const q=s.asks[0]
  return `<div class="box choice"><div class="between"><div class="inline">${avatar(q.agent,true)}<b>${name[q.agent]} ${L("soruyor","asks")}</b></div><span class="pill wait">${s.asks.length} ${L("karar bekliyor","awaiting input")}</span></div>
- <h2>${esc(q.question)}</h2><div class="row panelTitle">${q.options.map((v,i)=>btn('option',esc(v),'outline option','',i)).join('')}</div>
+ <h2>${esc(q.question)}</h2><div class="row panelTitle">${q.options.map((v,i)=>btn('option',esc(v)+(i===q.recommended?`<span class="pill">${L('Önerilen','Suggested')}</span>`:''),'outline option','',i)).join('')}</div>
+ ${q.reason&&q.recommended!=null?`<p class="sub wrap askReason"><b>${L('Neden bu öneri?','Why this option?')}</b> ${esc(q.reason)}</p>`:''}
  <textarea rows="2" maxlength="4000" id="answer" placeholder="${L("Bir seçenek seç veya kendi yanıtını yaz…","Choose an option or type a reply…")}">${esc(answer)}</textarea>
- <div class="row end actionbar">${btn('replan',L("Planı değiştir","Revise plan"),'ghost','replan')}${btn('answer',L("Yanıtla ve sürdür","Answer and continue"),'primary','arrow')}</div></div>`
+ <div class="row end actionbar">${s.mode==='chat'?'':btn('replan',L("Planı değiştir","Revise plan"),'ghost','replan')}${btn('delegate',L('Sen karar ver','You decide'),'ghost')}${btn('answer',L("Yanıtla ve sürdür","Answer and continue"),'primary','arrow')}</div></div>`
 }
 function result(s){
  const rev=s.review||s.oldReview
@@ -179,6 +192,7 @@ function result(s){
  ${rev?`<div class="between"><span class="sub">${s.localOnly?L("Birleştirme öncesi inceleme","Review before merge"):L("İnceleyen","Reviewed by")} · ${name[rev.reviewer||s.reviewer||s.leader]}</span>${btn("copyReview",L("Kopyala","Copy"),"sm ghost")}</div><p class="wrap">${esc(rev.summary)}</p>${rev.issues.length?`<div class="alert"><b>${L("Dikkat gerektiren noktalar","Issues to review")}</b><ul>${rev.issues.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}
  ${rev.checks.length?`<div class="sub"><b>${L("Ajanın önerdiği ek kontroller","Additional checks suggested by the agent")}</b><ul>${rev.checks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}`:''}
  ${s.validation?`<div class="box localChoice"><div class="between"><b>${esc(localMessage(s.validation.label))}</b><span class="pill ${s.validation.ok?'':'wait'}">${s.validation.ok?L("Geçti","Passed"):L("Başarısız","Failed")}</span></div><p class="sub">${s.validation.ran} ${L("kontrol komutu ·",s.validation.ran===1?"check ·":"checks ·")} ${s.validation.skipped} ${L("dosya atlandı · geçici kopya","files skipped · temporary copy")}</p>${s.validation.output?`<details><summary>${L("Yerel çıktı","Local output")}</summary><pre class="wrap">${esc(s.validation.output)}</pre></details>`:''}</div>`:''}
+ ${choiceList(s,Object.keys(s.choices||{}),s.state==='ready')}
  ${s.state==='cancelled'?L("<p class=\"note\">Proje dosyalarına yazılmadı.</p>","<p class=\"note\">No project files were written.</p>"):''}
  ${s.changes.length?`<h3>${s.changes.length} ${L("dosya",s.changes.length===1?"file":"files")}</h3>${s.changes.map(t=>btn('diff',`<code>${esc(t.name)}</code><span class="spacer"></span><span class="sub">${fileLabel(t)}</span>${icon('small')}`,'change','file',t.name)).join('')}`:''}
  ${s.conflicts?.length?`<div class="alert">${L('Çakışmaları düzeltme isteğiyle çöz.','Request changes to resolve remaining conflicts.')} · ${esc(s.conflicts.join(', '))}</div>`:''}
@@ -199,8 +213,10 @@ function runScreen(s){
  ${usageLine(s)}${treePanel(s)}
  ${!s.demo&&!s.localPending&&!planReady()&&!done?`<div class="between box"><span>${L("Devam etmek için bağlantılarını doğrula.","Check your connections to continue.")}</span>${btn('accounts',L("Bağlantılar","Connections"),'outline','lock')}</div>`:''}
  ${s.localOnly&&['error','paused','ask'].includes(s.state)?btn('keepLocal',L('Yerel sonuca dön','Return to local result'),'outline','branch'):''}
+ ${s.canAnswer?`<div class="between box routeNote"><span>${s.messages.at(-1).who==='you'?L('Bu istek değişiklik olarak ele alındı. Yalnızca yanıt istiyorsan sohbete dönebilirsin.','Trio is treating this as a change. Switch back if you only want an answer.'):L('Bu plan sohbetinden hazırlandı.','This plan came from your chat.')}</span>${btn('justAnswer',s.messages.at(-1).who==='you'?L('Sadece yanıtla','Just answer'):L('Sohbete dön','Back to chat'),'outline sm','chat',s.id)}</div>`:''}
  ${s.state==='ask'&&s.asks.length?question(s):''}
  ${s.state==='approve'?planEditor(s):done?result(s):statusBox(s)}
+ ${s.messages?.length>1?`<details class="box earlier"><summary>${L('Önceki sohbet','Earlier chat')} · ${s.messages.length}</summary>${s.messages.map(m=>`<p class="wrap"><b>${name[m.who]}</b> ${esc(m.text)}</p>`).join('')}</details>`:''}
  <div class="log"><div class="between"><h3>${L("Çalışma günlüğü","Activity")}</h3><small>${L("En yeni üstte","Latest first")}</small></div>
  ${[...s.history].reverse().map(h=>`<div class="event"><time>${new Date(h.at).toLocaleTimeString(locale(),{hour:'2-digit',minute:'2-digit'})}</time><b>${name[h.who]||'Trio'}</b><div>${esc((h.system??(h.who==='trio'))?apiMessage(h.msg):h.msg)}</div></div>`).join('')}</div>`
  if(s.state==='approve'&&!s.demo)refreshReviewer()
@@ -284,15 +300,18 @@ function submitWeb(){
  closeModal()
  if(S.run){
   chatDrafts.delete(S.run.id)
-  send('followup',{text:goal,web,compare,projectRoot:compare?p?.root:null})
- }else send('chat',{prompt:goal,leader:id,web,allAgents,apiOnce:!allAgents&&takeApi()})
+  send('followup',{text:goal,mode:followMode(S.run),web,compare,projectRoot:compare?p?.root:null})
+ }else send('chat',{prompt:goal,leader:id,web,mode:mode==='auto'?'auto':'chat',strict,taskCount,allAgents,apiOnce:!allAgents&&takeApi()})
 }
 function sendQuestion(text,id,project,submit){
+ const route=S.run?followMode(S.run):mode
+ if(route==='plan')return submit()
  const url=findUrl(text)
  if(url)return webPrompt(text,id,url,compareHint(text.replace(url,'')))
  if(S.run?.site&&!S.run.webCompare&&compareHint(text))return webPrompt(text,id,S.run.site.url,true,true)
  if(!S.run&&isPanel())return panelGate(submit)
  if(!project)return submit()
+ if(route==='auto')return confirmAction(L('İstek gönderilsin mi?','Send this request?'),project.name+L(' projesindeki ilgili dosya adları ve kaynak metinleri ',' · Relevant file names and source text will be shared with ')+name[id]+L(' ile paylaşılır. Değişiklik gerekiyorsa bir plan önerir. Planı onaylarsan ilgili dosyalar plandaki diğer ajanlarla da paylaşılır. Onayın olmadan dosyalarına yazılmaz.','. If changes are needed, it proposes a plan. Approving the plan shares relevant files with the agents assigned to it. Files are written only with your approval.')+accessNotice(),L('Gönder','Send'),submit)
  const scope=project.name+L(" projesindeki ilgili dosya adları ve kaynak metinleri bu sohbet boyunca yalnızca "," · Relevant file names and source text will be shared in this chat only with ")+name[id]+L(" ile paylaşılır. Dosyalar değişmez.",". Files stay unchanged.")+accessNotice()
  confirmAction(L("Soruyu ","Ask ")+name[id]+L(" yanıtlasın mı?"," to answer?"),scope,L("Soruyu gönder","Ask question"),submit)
 }
@@ -356,12 +375,6 @@ function act(a,v){
  if(a==='confirm'){const fn=confirmFn;closeModal();return fn?.()}
  if(a==='accounts')return accounts()
  if(a==='help')return help()
- if(a==='mode'){
-  oneApi=false
-  mode=v
-  if(v==='web'&&!webUrl)webUrl=findUrl(prompt)
-  home();$(v==='web'&&!webUrl?'siteURL':'prompt').focus();return
- }
  if(a==='beginWeb')return submitWeb()
  if(a==='enlarge')return zoomSite(v)
  if(a==='compare'||a==='refreshSite'){
@@ -372,7 +385,17 @@ function act(a,v){
   return webPrompt(goal,s.leader,s.site.url,compare||s.webCompare,compare)
  }
  if(a==='respondent'){oneApi=false;leader=v;home();if(!S.accounts[v]?.ok)accounts();return}
- if(a==='toPlan')return planDraft(s)
+ if(a==='exportPlan')return planDraft(s)
+ if(a==='toPlan'){
+  if(!ready(s.leader))return accounts()
+  return send('toPlan')
+ }
+ if(a==='delegate')return send('answer',L('Sen karar ver. En uygun seçeneği belirle.','You decide. Pick the most suitable option.'))
+ if(a==='changeChoice'){
+  const [slot,i]=v.split('-')
+  note=L('Şu kararı değiştir: ','Change this decision: ')+s.choices[slot][i].choice+L('\nBunun yerine: ','\nInstead: ')
+  revisionDialog(s,false);note='';return
+ }
  if(a==='preparePlan'){
   const goal=$('planGoal').value.trim(),excerpt=$('excerpt').value.trim()
   if(!goal&&!excerpt)return toast(L("Bir hedef veya sohbet metni gir.","Enter a goal or chat excerpt."))
@@ -382,14 +405,15 @@ function act(a,v){
  if(a==='followup'){
   const q=$('follow').value.trim()
   if(!q)return $('follow').focus()
-  if(s.allAgents?!allReady():!ready(s.leader))return accounts()
-  if(needsExtension(s))return extendChat(s)
-  const submit=()=>{chatDrafts.delete(s.id);send('followup',q)}
+  if(s.allAgents&&followMode(s)!=='plan'?!allReady():!ready(s.leader))return accounts()
+  const route=followMode(s)
+  if(route!=='plan'&&needsExtension(s))return extendChat(s)
+  const submit=()=>{chatDrafts.delete(s.id);send('followup',{text:q,mode:route})}
   return sendQuestion(q,s.leader,null,submit)
  }
  if(a==='settings')return settings()
  if(a==='settingsSave'){oneApi=false;taskCount=Number($('taskCount').value);leader=$('leader').value;strict=$('strict').checked;closeModal();return home()}
- if(a==='new'){oneApi=false;if(running())return toast(L("Önce çalışmayı duraklat.","Pause the current session first."));prompt='';mode='chat';webUrl='';webCompare=false;allAgents=false;send('new');$('scroll').scrollTop=0;return}
+ if(a==='new'){oneApi=false;if(running())return toast(L("Önce çalışmayı duraklat.","Pause the current session first."));prompt='';mode='auto';webUrl='';webCompare=false;allAgents=false;send('new');$('scroll').scrollTop=0;return}
  if(a==='delete'){
   const back=modal==='archive'?archiveState:null
   return confirmAction(L("Yerel kayıt silinsin mi?","Delete local session?"),L("Bu çalışmanın geçmişi, geri alma kopyası ve otomatik notları silinir. Düzenlediğin veya sabitlediğin notlar ve proje dosyaları korunur.","This removes session history, undo data and automatic notes. Edited and pinned notes and project files are kept."),L("Kaydı sil","Delete session"),()=>{
@@ -405,11 +429,11 @@ function act(a,v){
    if(!ready(leader))return accounts()
    return webPrompt(prompt,leader,url,webCompare)
   }
-  if(!prompt.trim()){toast(mode==='chat'?L("Önce sorunu yaz.","Enter a question first."):L("Önce hedefini yaz.","Enter a goal first."));return $('prompt').focus()}
-  if(mode==='chat'){
+  if(!prompt.trim()){toast(mode==='auto'?L('Önce isteğini yaz.','Enter a request first.'):mode==='chat'?L("Önce sorunu yaz.","Enter a question first."):L("Önce hedefini yaz.","Enter a goal first."));return $('prompt').focus()}
+  if(mode!=='plan'){
    if(!ready(leader))return accounts()
    const text=prompt.trim()
-   return sendQuestion(text,leader,S.project,()=>send('chat',{prompt:text,leader,allAgents,apiOnce:!allAgents&&takeApi()}))
+   return sendQuestion(text,leader,S.project,()=>send('chat',{prompt:text,leader,mode,strict,taskCount,allAgents,apiOnce:!allAgents&&takeApi()}))
   }
   if(!S.project)return send('choose')
   if(!ready(leader))return accounts()
@@ -461,6 +485,12 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
  if(e.target.closest('.resume')){syncApiOptions();readResume()}
  const el=e.target
+ if(el.id==='route'){
+  oneApi=false;mode=el.value
+  if(mode==='web'&&!webUrl)webUrl=findUrl(prompt)
+  home();$(mode==='web'&&!webUrl?'siteURL':'prompt').focus();return
+ }
+ if(el.id==='followRoute'){followModes.set(S.run.id,el.value);$('follow').focus();return}
  if(el.id==='askAll'){allAgents=el.checked;oneApi=false;home();return}
  if(el.closest('.editor')&&!S.run?.demo){
   if(el.id==='reviewer')reviewManual=true

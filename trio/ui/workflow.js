@@ -20,6 +20,13 @@ function readPlan(){
  return {leader:$('planLeader').value,reviewer:$('reviewer').value,operations:readOperations(),keepDisk:Array.from(document.querySelectorAll('.keepDisk:checked'),x=>x.value),check:$('localCheck')?.value,worktrees:!!$('worktrees')?.checked,contract:$('contract').value,parallel:$('parallel').checked,
   tasks:Array.from(document.querySelectorAll('.taskEdit'),(_,i)=>({agent:$('a'+i).value,model:$('model'+i).value,effort:$('effort'+i).value,job:$('job'+i).value,files:$('paths'+i).value.split('\n').map(s=>s.trim()).filter(Boolean),serial:$('solo'+i).checked}))}
 }
+// Agents report these themselves, so the list may be incomplete.
+function choiceList(s,slots,editable){
+ const rows=slots.flatMap(slot=>(s.choices?.[slot]||[]).map((d,i)=>({...d,key:slot+'-'+i,who:slot==='plan'?s.leader:s.plan?.tasks[slot]?.agent})))
+ if(!rows.length)return ''
+ return `<section class="choices stack"><b>${L('Senin yerine verilen kararlar','Decisions made for you')} · ${rows.length}</b>
+ ${rows.map(d=>`<div class="between"><div class="wrap"><span>${esc(d.choice)}</span><small>${name[d.who]||''}${d.reason?' · '+esc(d.reason):''}</small></div>${editable&&!s.demo?btn('changeChoice',L('Değiştir','Change'),'outline sm','',d.key):''}</div>`).join('')}</section>`
+}
 function taskTools(i,n){
  return `<div class="inline taskTools">${[['Earlier','up',i===0,L('Yukarı taşı','Move up')],['Later','down',i===n-1,L('Aşağı taşı','Move down')],['Remove','trash',n===1,L('Görevi kaldır','Remove task')]].map(([k,ic,off,title])=>`<button class="sm ghost" title="${title}" aria-label="${title}" data-a="task${k}" data-v="${i}" ${off?'disabled':''}>${icon(ic)}</button>`).join('')}</div>`
 }
@@ -32,6 +39,7 @@ function planEditor(s){
  ${s.excluded?.length?`<div class="alert wrap">${L('Engellenen yollar listeden çıkarıldı','Blocked paths removed from proposal')} · ${s.excluded.map(x=>countLabel(x.task)+' · '+esc(x.name)).join(', ')}</div>`:''}
  ${s.refreshed?.length?`<p class="note wrap">${L('Diskten yenilendi','Reloaded from disk')} · ${esc(s.refreshed.join(', '))}</p>`:''}
  ${conflictActions(s,p)}
+ ${choiceList(s,['plan'],true)}
  <label class="label" for="contract">${L('Ortak hedef ve bağlantı noktaları','Shared goal and interfaces')}</label><textarea id="contract" rows="2" maxlength="5500">${esc(p.contract)}</textarea>
  <div class="tasks">${p.tasks.map((t,i)=>`<section class="task stack taskEdit" id="task${i}"><div class="between"><b>${countLabel(i)}</b>${taskTools(i,p.tasks.length)}</div>
  <div class="between">${picker(t.agent,'a'+i,countLabel(i)+' · '+L('Ajan','Agent'))}
